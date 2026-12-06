@@ -447,42 +447,14 @@ def _install_aiohttp_fallback():
             self.path = path
             self.query = query
 
-    class StreamResponse:
-        def __init__(self, status=200, reason="OK", headers=None):
-            self.status = status
-            self.reason = reason
-            self.headers = dict(headers or {})
-            self._writer = None
-            self._prepared = False
-
-        async def prepare(self, request):
-            self._writer = request._writer
-            out = [f"HTTP/1.1 {self.status} {self.reason}"]
-            for hk, hv in self.headers.items():
-                out.append(f"{hk}: {hv}")
-            self._writer.write(("\r\n".join(out) + "\r\n\r\n").encode("latin1"))
-            await self._writer.drain()
-            self._prepared = True
-            return self._writer
-
-        async def write(self, data: bytes):
-            if self._writer is not None:
-                self._writer.write(data)
-                await self._writer.drain()
-
-        async def write_eof(self):
-            pass
-
     class Request:
-        def __init__(self, method, path, query, headers, cookies, body_bytes, writer=None):
+        def __init__(self, method, path, query, headers, cookies, body_bytes):
             self.method = method
             self.path = path
-            self.query = query
             self.rel_url = _RelURL(path, query)
             self.headers = headers
             self.cookies = cookies
             self._body = body_bytes
-            self._writer = writer
 
         async def json(self):
             return json.loads(self._body.decode("utf-8") or "{}")
@@ -508,7 +480,7 @@ def _install_aiohttp_fallback():
         def __init__(self):
             self.router = _Router()
 
-    async def _make_client_handler(app):
+    async def _run_app(app, host="0.0.0.0", port=20000, print=None):
         async def handle_client(reader, writer):
             try:
                 head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10.0)
@@ -529,16 +501,13 @@ def _install_aiohttp_fallback():
                     if "=" in item:
                         ck, cv = item.strip().split("=", 1)
                         cookies[ck] = cv
-                req = Request(method, parsed.path, query, hdrs, cookies, body, writer=writer)
+                req = Request(method, parsed.path, query, hdrs, cookies, body)
                 handler = app.router.routes.get((method, parsed.path))
                 if handler:
                     resp = await handler(req)
                 else:
                     resp = Response(text="Not Found", status=404)
-                if isinstance(resp, StreamResponse):
-                    return
-                reason = "OK" if resp.status < 400 else "Error"
-                out = [f"HTTP/1.1 {resp.status} {reason}", f"Content-Length: {len(resp.body)}", "Connection: close"]
+                out = [f"HTTP/1.1 {resp.status} OK", f"Content-Length: {len(resp.body)}", "Connection: close"]
                 for hk, hv in resp.headers.items():
                     out.append(f"{hk}: {hv}")
                 for ck in resp._cookies:
@@ -552,47 +521,13 @@ def _install_aiohttp_fallback():
                     writer.close()
                 except Exception:
                     pass
-        return handle_client
 
-    class AppRunner:
-        def __init__(self, app):
-            self.app = app
-            self._servers = []
-
-        async def setup(self):
-            pass
-
-        async def cleanup(self):
-            for srv in self._servers:
-                srv.close()
-                try:
-                    await srv.wait_closed()
-                except Exception:
-                    pass
-            self._servers.clear()
-
-    class TCPSite:
-        def __init__(self, runner, host="0.0.0.0", port=20000):
-            self.runner = runner
-            self.host = host
-            self.port = port
-
-        async def start(self):
-            handler = await _make_client_handler(self.runner.app)
-            srv = await asyncio.start_server(handler, self.host, self.port)
-            self.runner._servers.append(srv)
-
-    async def _run_app(app, host="0.0.0.0", port=20000, print=None):
-        handler = await _make_client_handler(app)
-        srv = await asyncio.start_server(handler, host, port)
+        srv = await asyncio.start_server(handle_client, host, port)
         async with srv:
             await srv.serve_forever()
 
     web.Application = Application
-    web.AppRunner = AppRunner
-    web.TCPSite = TCPSite
     web.Response = Response
-    web.StreamResponse = StreamResponse
     web.json_response = json_response
     web.run_app = _run_app
     mod.ClientSession = ClientSession

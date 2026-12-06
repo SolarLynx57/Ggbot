@@ -522,24 +522,14 @@ def _save_glory(n: int) -> None:
 GLORY_COUNT = _load_glory()
 _glory_lock = asyncio.Lock()
 
-async def add_glory(n: int = 1, uid: Optional[str] = None, match_index: Optional[int] = None) -> int:
+async def add_glory(n: int = 1) -> int:
     global GLORY_COUNT
     async with _glory_lock:
         cur = max(GLORY_COUNT, _load_glory())
         GLORY_COUNT = cur + n
         _save_glory(GLORY_COUNT)
         total = GLORY_COUNT
-    extra = ""
-    try:
-        cb = getattr(bot_state, "record_glory_gain", None)
-        if cb:
-            ginfo = cb(uid, n, match_index=match_index)
-            if isinstance(ginfo, dict) and ginfo.get("clan_id"):
-                extra = f" | Guild {ginfo.get('guild_name') or ginfo.get('clan_id')} (+{n}, Guild Total: {ginfo.get('guild_glory', 0)})"
-    except Exception:
-        pass
-    mtag = f"[MATCH #{match_index}] " if match_index is not None else ""
-    print_success(f"{mtag}GLORY +{n} => TOTAL: {total}{extra}")
+    print_success(f"GLORY +{n} => TOTAL: {total}")
     return total
 
 # ============================== DEVICE (LEVEL-UP-OUT 1-ID = 1-Device) ==============================
@@ -2864,8 +2854,8 @@ async def play_game(server_ip_port, thunder, sharma, udp_key, match_code,
                         except Exception: pass
                         pt = await classify(frame)
                         if frame['cmd'] in [103, 107]:
-                            print_success(f"[MATCH #{match_index}] END cmd={frame['cmd']} (UID: {stat_uid})")
-                            try: await add_glory(1, uid=stat_uid, match_index=match_index)
+                            print_success(f"[MATCH #{match_index}] END cmd={frame['cmd']}")
+                            try: await add_glory(1)
                             except Exception: pass
                             completed = True; local_closed = True; continue
                         if frame['cmd'] == 101:
@@ -2910,8 +2900,8 @@ async def play_game(server_ip_port, thunder, sharma, udp_key, match_code,
                         print_warning(f"[MATCH #{match_index}] Handshake timeout"); break
                 elif ack_state == "thunder_sharma_sent":
                     if (time.time() - last_activity) > MATCH_IDLE_TIMEOUT:
-                        print_success(f"[MATCH #{match_index}] Finished naturally (UDP idle, UID: {stat_uid})")
-                        try: await add_glory(1, uid=stat_uid, match_index=match_index)
+                        print_success(f"[MATCH #{match_index}] Finished naturally (UDP idle)")
+                        try: await add_glory(1)
                         except Exception: pass
                         completed = True; break
                 continue
@@ -4307,7 +4297,7 @@ async def process_account_token(access_token):
     except Exception as e:
         print_error(f"process_account_token: {e}"); return None
 
-async def run_account_worker(ad, label, group_id=None, clan_override=None):
+async def run_account_worker(ad, label, group_id=None):
     acc_id = str(ad['account_id'])
     info_task = None; exp_task = None; ping_task = None; cap_task = None
     if not ad.get('token'):
@@ -4323,8 +4313,8 @@ async def run_account_worker(ad, label, group_id=None, clan_override=None):
             ad['account_id'], ad['token'], ad['server_time'],
             ad['aes_ak'], ad['iv_i'], region=reg, typ='ChaT')
 
-        target_clan = str(clan_override or (CLAN_ID if AUTO_JOIN_CLAN else "") or "").strip()
-        if target_clan:
+        if AUTO_JOIN_CLAN and CLAN_ID:
+            #  dedup: pehle se clan mein ho toh request mat bhejo
             _auid = str(ad.get('auth_uid') or acc_id)
             _done = set()
             if os.path.exists(CLAN_STATE_FILE):
@@ -4340,7 +4330,7 @@ async def run_account_worker(ad, label, group_id=None, clan_override=None):
                 for _ct in range(2):
                     try:
                         await asyncio.sleep(1.0 if _ct == 0 else 15.0)
-                        _okj, _errj = await join_clan(ad['token'], target_clan)
+                        _okj, _errj = await join_clan(ad['token'], CLAN_ID)
                         if _okj: break
                         if "ALREADY_IN" in str(_errj).upper():
                             print_info(f"[CLAN] {_auid} already in a clan - done")
@@ -4418,7 +4408,10 @@ async def run_account_worker(ad, label, group_id=None, clan_override=None):
                 except Exception: pass
 
 async def account_loop_guest(uid, password, region_override=None, clan_override=None, group_id=None):
-    _target_clan = str(clan_override or "").strip() or None
+    global CLAN_ID, AUTO_JOIN_CLAN
+    if clan_override:
+        CLAN_ID = str(clan_override)
+        AUTO_JOIN_CLAN = True
     while True:
         try:
             print_info(f"[LOGIN] Guest {uid}...")
@@ -4457,10 +4450,8 @@ async def account_loop_guest(uid, password, region_override=None, clan_override=
                     likes=ad.get('likes', 0),
                     token=ad.get('token'),
                     auth_uid=str(uid),
-                    group_id=group_id,
-                    clan_id=_target_clan or "",
                 )
-            await run_account_worker(ad, uid, group_id=group_id, clan_override=_target_clan)
+            await run_account_worker(ad, uid, group_id=group_id)
             print_warning(f"Session end {uid}, reconnect 3s")
             await asyncio.sleep(3)
         except asyncio.CancelledError:

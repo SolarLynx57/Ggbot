@@ -40,9 +40,7 @@
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
 
     html {
       color-scheme: dark;
@@ -61,38 +59,14 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    body.modal-open {
-      overflow: hidden;
-    }
+    body.modal-open { overflow: hidden; }
 
-    button, input, select, textarea {
-      font-family: inherit;
-      color: inherit;
-    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
 
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      border: 0;
-    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
 
     .skip-link {
       position: absolute;
@@ -106,12 +80,9 @@
       font-weight: 600;
       text-decoration: none;
     }
+    .skip-link:focus { left: 12px; }
 
-    .skip-link:focus {
-      left: 12px;
-    }
-
-    /* Header */
+    /* Topbar */
     .topbar {
       position: sticky;
       top: 0;
@@ -132,12 +103,7 @@
       flex-wrap: wrap;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
     .brand-mark {
       width: 34px;
@@ -151,26 +117,10 @@
       flex-shrink: 0;
     }
 
-    .brand-title {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      overflow-wrap: break-word;
-    }
+    .brand-title { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 0.75rem; color: var(--text-muted); display: block; }
 
-    .brand-sub {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      display: block;
-    }
-
-    .topbar-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .topbar-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .status-pill {
       display: inline-flex;
@@ -197,24 +147,15 @@
       background: var(--amber-soft);
     }
 
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-      flex-shrink: 0;
-    }
-
-    .status-pill.live .live-dot {
-      animation: pulseDot 1.8s ease-in-out infinite;
-    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status-pill.live .live-dot { animation: pulseDot 1.8s ease-in-out infinite; }
 
     @keyframes pulseDot {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.45; transform: scale(0.8); }
     }
 
-    /* Main Container */
+    /* Container */
     .container {
       max-width: 1320px;
       margin: 0 auto;
@@ -240,12 +181,9 @@
       flex-direction: column;
       gap: 4px;
       min-width: 0;
-      transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+      transition: border-color 160ms var(--ease-out);
     }
-
-    .kpi-card:hover {
-      border-color: var(--border-strong);
-    }
+    .kpi-card:hover { border-color: var(--border-strong); }
 
     .kpi-head {
       display: flex;
@@ -264,31 +202,17 @@
       color: var(--text-primary);
       line-height: 1.2;
     }
+    .kpi-value.accent { color: var(--accent); }
+    .kpi-sub { font-size: 0.73rem; color: var(--text-muted); }
 
-    .kpi-value.accent {
-      color: var(--accent);
-    }
-
-    .kpi-value.amber {
-      color: var(--amber);
-    }
-
-    .kpi-sub {
-      font-size: 0.73rem;
-      color: var(--text-muted);
-    }
-
-    .kpi-flash {
-      animation: gloryPop 420ms var(--ease-out);
-    }
-
+    .kpi-flash { animation: gloryPop 420ms var(--ease-out); }
     @keyframes gloryPop {
       0% { transform: scale(1); }
       40% { transform: scale(1.06); }
       100% { transform: scale(1); }
     }
 
-    /* Workspace 2-Column */
+    /* Workspace */
     .workspace {
       display: grid;
       grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
@@ -323,29 +247,12 @@
       gap: 8px;
     }
 
-    .panel-body {
-      padding: 18px;
-    }
+    .panel-body { padding: 18px; }
 
-    /* Form Controls */
-    .form-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .field-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-width: 0;
-    }
+    /* Forms */
+    .form-grid { display: flex; flex-direction: column; gap: 14px; }
+    .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
     .field-label-row {
       display: flex;
@@ -357,35 +264,13 @@
       color: var(--text-secondary);
     }
 
-    .req-tag {
-      color: var(--accent);
-      font-size: 0.72rem;
-      font-weight: 600;
-    }
+    .req-tag { color: var(--accent); font-size: 0.72rem; font-weight: 600; }
+    .opt-tag { color: var(--text-muted); font-size: 0.72rem; font-weight: 500; }
 
-    .opt-tag {
-      color: var(--text-muted);
-      font-size: 0.72rem;
-      font-weight: 500;
-    }
-
-    .char-count {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-
-    .char-count.near {
-      color: var(--amber);
-    }
-
-    .char-count.full {
-      color: var(--accent);
-    }
-
-    .char-count.over {
-      color: var(--danger);
-    }
+    .char-count { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
+    .char-count.near { color: var(--amber); }
+    .char-count.full { color: var(--accent); }
+    .char-count.over { color: var(--danger); }
 
     .input, .select, .textarea {
       width: 100%;
@@ -398,41 +283,17 @@
       font-size: 0.88rem;
       transition: border-color 140ms var(--ease-out);
     }
+    .textarea { min-height: 68px; resize: vertical; line-height: 1.45; }
+    .input:hover, .select:hover, .textarea:hover { border-color: var(--border-strong); }
+    .input.invalid, .textarea.invalid { border-color: var(--danger); }
 
-    .textarea {
-      min-height: 68px;
-      resize: vertical;
-      line-height: 1.45;
-    }
+    .field-error { font-size: 0.76rem; color: var(--danger); display: none; }
+    .field-error.visible { display: block; }
+    .field-hint { font-size: 0.73rem; color: var(--text-muted); }
 
-    .input:hover, .select:hover, .textarea:hover {
-      border-color: var(--border-strong);
-    }
-
-    .input.invalid, .textarea.invalid {
-      border-color: var(--danger);
-    }
-
-    .field-error {
-      font-size: 0.76rem;
-      color: var(--danger);
-      min-height: 0;
-      display: none;
-    }
-
-    .field-error.visible {
-      display: block;
-    }
-
-    .field-hint {
-      font-size: 0.73rem;
-      color: var(--text-muted);
-    }
-
-    /* Segmented Selectors */
     .seg-group {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
       background: var(--bg-input);
       padding: 4px;
@@ -452,62 +313,22 @@
       min-height: 36px;
       transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
     }
-
-    .seg-btn:hover {
-      color: var(--text-primary);
-    }
-
-    .seg-btn:active {
-      transform: scale(0.97);
-    }
-
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn:active { transform: scale(0.97); }
     .seg-btn.active {
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      border-color: var(--border-strong);
-    }
-
-    .seg-btn.active.power-turbo {
-      color: var(--cyan);
-      border-color: rgba(56, 189, 248, 0.35);
-      background: var(--cyan-soft);
-    }
-
-    .seg-btn.active.power-ultra {
+      background: var(--accent-soft);
       color: var(--accent);
       border-color: var(--accent-border);
-      background: var(--accent-soft);
     }
 
-    .seg-btn.active.power-overdrive {
-      color: var(--amber);
-      border-color: var(--amber-border);
-      background: var(--amber-soft);
-    }
-
-    .power-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      padding: 2px 2px 0;
-      flex-wrap: wrap;
-    }
-
-    .divider {
-      height: 1px;
-      background: var(--border-subtle);
-      margin: 2px 0;
-    }
+    .divider { height: 1px; background: var(--border-subtle); margin: 2px 0; }
 
     /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 7px;
       min-height: 42px;
       padding: 9px 15px;
       border-radius: var(--radius-sm);
@@ -519,20 +340,9 @@
       cursor: pointer;
       transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out), opacity 150ms var(--ease-out);
     }
-
-    .btn:hover:not(:disabled) {
-      border-color: #464652;
-      background: #202026;
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    .btn:hover:not(:disabled) { border-color: #464652; background: #202026; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primary {
       background: var(--accent);
@@ -542,104 +352,21 @@
       min-height: 46px;
       font-size: 0.9rem;
     }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #03150e; }
 
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-      color: #03150e;
-    }
+    .btn-danger { background: var(--danger-soft); border-color: var(--danger-border); color: #fca5a5; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #ffffff; }
 
-    .btn-danger {
-      background: var(--danger-soft);
-      border-color: var(--danger-border);
-      color: #fca5a5;
-    }
+    .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+    .btn-danger-solid:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
 
-    .btn-danger:hover:not(:disabled) {
-      background: var(--danger);
-      border-color: var(--danger);
-      color: #ffffff;
-    }
+    .btn-sm { min-height: 34px; padding: 6px 11px; font-size: 0.78rem; }
 
-    .btn-danger-solid {
-      background: var(--danger);
-      border-color: var(--danger);
-      color: #ffffff;
-    }
-
-    .btn-danger-solid:hover:not(:disabled) {
-      background: var(--danger-hover);
-      border-color: var(--danger-hover);
-    }
-
-    .btn-sm {
-      min-height: 34px;
-      padding: 6px 11px;
-      font-size: 0.78rem;
-    }
-
-    .btn-icon {
-      min-width: 34px;
-      min-height: 34px;
-      padding: 6px;
-    }
-
-    /* Progress Banner */
-    .launch-progress {
-      display: none;
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-input);
-      border: 1px solid var(--accent-border);
-    }
-
-    .launch-progress.visible {
-      display: block;
-    }
-
-    .progress-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.78rem;
-      margin-bottom: 8px;
-    }
-
-    .progress-track {
-      height: 6px;
-      border-radius: 999px;
-      background: var(--bg-elevated);
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 100%;
-      background: var(--accent);
-      transform-origin: left center;
-      transform: scaleX(0);
-      transition: transform 220ms var(--ease-out);
-    }
-
-    /* Spinner SVG */
-    .spin {
-      animation: spin360 0.8s linear infinite;
-    }
-
-    @keyframes spin360 {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
+    .spin { animation: spin360 0.8s linear infinite; }
+    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     /* Live Logs Terminal */
-    .log-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .log-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .filter-pill {
       border: 1px solid var(--border-subtle);
@@ -653,17 +380,13 @@
       min-height: 30px;
       transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
     }
-
     .filter-pill.active {
       background: var(--accent-soft);
       border-color: var(--accent-border);
       color: var(--accent);
     }
 
-    .log-shell {
-      position: relative;
-      background: #070709;
-    }
+    .log-shell { position: relative; background: #070709; }
 
     .log-viewport {
       height: 460px;
@@ -672,7 +395,7 @@
       overscroll-behavior: contain;
       padding: 10px 12px;
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       line-height: 1.55;
       scroll-behavior: auto;
     }
@@ -686,30 +409,13 @@
       align-items: baseline;
       border-left: 2px solid transparent;
     }
+    .log-row + .log-row { margin-top: 2px; }
 
-    .log-row + .log-row {
-      margin-top: 2px;
-    }
+    .log-row.cat-glory { background: rgba(16, 185, 129, 0.09); border-left-color: var(--accent); }
+    .log-row.cat-match { background: rgba(56, 189, 248, 0.07); border-left-color: var(--cyan); }
+    .log-row.cat-error { background: rgba(239, 68, 68, 0.09); border-left-color: var(--danger); }
 
-    .log-row.cat-glory {
-      background: rgba(16, 185, 129, 0.09);
-      border-left-color: var(--accent);
-    }
-
-    .log-row.cat-match {
-      background: rgba(56, 189, 248, 0.07);
-      border-left-color: var(--cyan);
-    }
-
-    .log-row.cat-error {
-      background: rgba(239, 68, 68, 0.09);
-      border-left-color: var(--danger);
-    }
-
-    .log-time {
-      color: var(--text-muted);
-      font-size: 0.72rem;
-    }
+    .log-time { color: var(--text-muted); font-size: 0.71rem; }
 
     .log-tag {
       display: inline-block;
@@ -722,27 +428,14 @@
       background: var(--bg-elevated);
       color: var(--text-secondary);
     }
-
     .log-tag.glory { background: var(--accent-soft); color: var(--accent); }
     .log-tag.match { background: var(--cyan-soft); color: var(--cyan); }
     .log-tag.squad { background: var(--amber-soft); color: var(--amber); }
-    .log-tag.gen { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; }
     .log-tag.error { background: var(--danger-soft); color: #fca5a5; }
 
-    .log-msg {
-      color: var(--text-primary);
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
-    .log-row.cat-glory .log-msg {
-      color: #a7f3d0;
-      font-weight: 500;
-    }
-
-    .log-row.cat-error .log-msg {
-      color: #fecaca;
-    }
+    .log-msg { color: var(--text-primary); overflow-wrap: anywhere; word-break: break-word; }
+    .log-row.cat-glory .log-msg { color: #a7f3d0; font-weight: 500; }
+    .log-row.cat-error .log-msg { color: #fecaca; }
 
     .log-empty {
       height: 100%;
@@ -779,12 +472,7 @@
       transform: translateY(8px);
       transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
     }
-
-    .resume-live-btn.visible {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateY(0);
-    }
+    .resume-live-btn.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
 
     .log-footer {
       padding: 8px 14px;
@@ -798,10 +486,8 @@
       flex-wrap: wrap;
     }
 
-    /* Bottom Section: All Active Guilds */
-    .guilds-section {
-      scroll-margin-top: 80px;
-    }
+    /* Bottom: All Active Guilds */
+    .guilds-section { scroll-margin-top: 80px; }
 
     .guilds-header {
       display: flex;
@@ -812,19 +498,8 @@
       margin-bottom: 14px;
     }
 
-    .guilds-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .guilds-title {
-      margin: 0;
-      font-size: 1.08rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-    }
+    .guilds-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .guilds-title { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; }
 
     .count-badge {
       padding: 2px 9px;
@@ -836,12 +511,7 @@
       color: var(--text-secondary);
     }
 
-    .guilds-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .guilds-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .guilds-grid {
       display: grid;
@@ -860,30 +530,11 @@
       min-width: 0;
       transition: border-color 160ms var(--ease-out);
     }
+    .guild-card:hover { border-color: var(--border-strong); }
 
-    .guild-card:hover {
-      border-color: var(--border-strong);
-    }
-
-    .guild-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .guild-ident {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .guild-name {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      overflow-wrap: break-word;
-    }
+    .guild-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .guild-ident { min-width: 0; flex: 1; }
+    .guild-name { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); overflow-wrap: break-word; }
 
     .guild-sub-row {
       display: flex;
@@ -907,18 +558,8 @@
       font-family: var(--font-mono);
       font-size: 0.74rem;
       cursor: pointer;
-      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out);
     }
-
-    .copy-id-btn:hover {
-      border-color: var(--border-strong);
-      color: var(--text-primary);
-    }
-
-    .copy-id-btn.copied {
-      color: var(--accent);
-      border-color: var(--accent-border);
-    }
+    .copy-id-btn.copied { color: var(--accent); border-color: var(--accent-border); }
 
     .region-chip {
       padding: 2px 7px;
@@ -929,12 +570,10 @@
       font-weight: 600;
       color: var(--text-secondary);
     }
+    .region-chip.running { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .region-chip.preparing { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
 
-    .guild-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
+    .guild-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
     .gstat {
       background: var(--bg-input);
@@ -943,40 +582,14 @@
       padding: 10px;
       min-width: 0;
     }
-
-    .gstat-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      display: block;
-      margin-bottom: 2px;
-    }
-
-    .gstat-val {
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      display: block;
-    }
-
+    .gstat-label { font-size: 0.7rem; color: var(--text-muted); display: block; margin-bottom: 2px; }
+    .gstat-val { font-size: 1.08rem; font-weight: 700; color: var(--text-primary); display: block; }
     .gstat-val.accent { color: var(--accent); }
     .gstat-val.cyan { color: var(--cyan); }
     .gstat-val.amber { color: var(--amber); }
+    .gstat-note { font-size: 0.68rem; color: var(--text-muted); display: block; margin-top: 2px; }
 
-    .gstat-note {
-      font-size: 0.68rem;
-      color: var(--text-muted);
-      display: block;
-      margin-top: 2px;
-    }
-
-    .guild-custom-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 0.73rem;
-      color: var(--text-secondary);
-    }
-
+    .guild-custom-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); }
     .meta-chip {
       padding: 3px 8px;
       border-radius: 6px;
@@ -988,11 +601,7 @@
       white-space: nowrap;
     }
 
-    .bots-details {
-      border-top: 1px solid var(--border-subtle);
-      padding-top: 10px;
-    }
-
+    .bots-details { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
     .bots-summary {
       cursor: pointer;
       font-size: 0.78rem;
@@ -1004,24 +613,11 @@
       justify-content: space-between;
       user-select: none;
     }
-
     .bots-summary::-webkit-details-marker { display: none; }
+    .bots-summary svg { transition: transform 160ms var(--ease-out); }
+    .bots-details[open] .bots-summary svg { transform: rotate(180deg); }
 
-    .bots-summary svg {
-      transition: transform 160ms var(--ease-out);
-    }
-
-    .bots-details[open] .bots-summary svg {
-      transform: rotate(180deg);
-    }
-
-    .bots-list {
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
+    .bots-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
     .bot-row {
       display: flex;
       align-items: center;
@@ -1033,26 +629,9 @@
       border: 1px solid var(--border-subtle);
       font-size: 0.75rem;
     }
-
-    .bot-name-col {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .bot-nick {
-      font-weight: 600;
-      color: var(--text-primary);
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .bot-uid {
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      color: var(--text-muted);
-    }
+    .bot-name-col { min-width: 0; flex: 1; }
+    .bot-nick { font-weight: 600; color: var(--text-primary); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bot-uid { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
 
     .bot-status {
       font-size: 0.67rem;
@@ -1063,7 +642,6 @@
       color: var(--text-secondary);
       flex-shrink: 0;
     }
-
     .bot-status.online { background: var(--accent-soft); color: var(--accent); }
     .bot-status.match { background: var(--cyan-soft); color: var(--cyan); }
     .bot-status.err { background: var(--danger-soft); color: #fca5a5; }
@@ -1076,20 +654,10 @@
       text-align: center;
       color: var(--text-secondary);
     }
+    .empty-guilds h3 { margin: 10px 0 4px; font-size: 0.96rem; color: var(--text-primary); }
+    .empty-guilds p { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
 
-    .empty-guilds h3 {
-      margin: 10px 0 4px;
-      font-size: 0.96rem;
-      color: var(--text-primary);
-    }
-
-    .empty-guilds p {
-      margin: 0;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    /* Confirmation Modal */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1103,11 +671,7 @@
       pointer-events: none;
       transition: opacity 160ms var(--ease-out);
     }
-
-    .modal-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
 
     .modal-card {
       width: 100%;
@@ -1120,11 +684,7 @@
       opacity: 0;
       transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
     }
-
-    .modal-backdrop.open .modal-card {
-      transform: scale(1);
-      opacity: 1;
-    }
+    .modal-backdrop.open .modal-card { transform: scale(1); opacity: 1; }
 
     .modal-icon {
       width: 40px;
@@ -1137,25 +697,9 @@
       place-items: center;
       margin-bottom: 12px;
     }
-
-    .modal-title {
-      margin: 0 0 6px;
-      font-size: 1.02rem;
-      font-weight: 700;
-    }
-
-    .modal-desc {
-      margin: 0 0 18px;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-    }
+    .modal-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 700; }
+    .modal-desc { margin: 0 0 18px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
     .debug-modal-card {
       width: 100%;
@@ -1171,11 +715,7 @@
       opacity: 0;
       transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
     }
-
-    .modal-backdrop.open .debug-modal-card {
-      transform: scale(1);
-      opacity: 1;
-    }
+    .modal-backdrop.open .debug-modal-card { transform: scale(1); opacity: 1; }
 
     .debug-modal-head {
       padding: 14px 16px;
@@ -1201,14 +741,7 @@
       min-height: 280px;
     }
 
-    .debug-line {
-      padding: 2px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-    }
-
-    .debug-line.stderr {
-      color: #fca5a5;
-    }
+    .debug-line { padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.03); }
 
     /* Toast */
     .toast-region {
@@ -1221,7 +754,6 @@
       gap: 8px;
       max-width: min(360px, calc(100vw - 32px));
     }
-
     .toast {
       background: var(--bg-elevated);
       border: 1px solid var(--border-strong);
@@ -1231,12 +763,8 @@
       font-size: 0.82rem;
       font-weight: 500;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      display: flex;
-      align-items: center;
-      gap: 8px;
       animation: toastIn 180ms var(--ease-out);
     }
-
     .toast.success { border-color: var(--accent-border); }
     .toast.error { border-color: var(--danger-border); }
     .toast.warning { border-color: var(--amber-border); }
@@ -1246,29 +774,15 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Responsive Breakpoints */
     @media (max-width: 1024px) {
-      .workspace {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .log-viewport {
-        height: 360px;
-      }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .log-viewport { height: 360px; }
     }
-
     @media (max-width: 680px) {
-      .kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .field-row {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .log-row {
-        grid-template-columns: 76px 50px minmax(0, 1fr);
-        font-size: 0.73rem;
-      }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .field-row { grid-template-columns: minmax(0, 1fr); }
+      .log-row { grid-template-columns: 76px 50px minmax(0, 1fr); font-size: 0.73rem; }
     }
-
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -1291,21 +805,17 @@
         </div>
         <div>
           <h1 class="brand-title" translate="no">SRK Guild Engine</h1>
-          <span class="brand-sub">High-Speed BR Rank Glory Control Center</span>
+          <span class="brand-sub">Multi-Guild BR Rank Glory Control Center</span>
         </div>
       </div>
 
       <div class="topbar-meta">
-        <span id="sse-pill" class="status-pill warn" role="status" aria-live="polite">
+        <span id="live-pill" class="status-pill live" role="status" aria-live="polite">
           <span class="live-dot" aria-hidden="true"></span>
-          <span id="sse-label">Connecting…</span>
-        </span>
-        <span class="status-pill tabular" id="power-pill">
-          <span>Mode:</span>
-          <strong id="power-pill-val" translate="no">NORMAL</strong>
+          <span id="live-label">Online</span>
         </span>
         <span class="status-pill tabular mono" id="uptime-pill">00:00:00</span>
-        <button type="button" id="open-debug-btn" class="btn btn-sm" title="View all raw Railway / server logs">
+        <button type="button" id="open-debug-btn" class="btn btn-sm" title="View all raw server logs">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           <span>Debug Logs</span>
         </button>
@@ -1314,7 +824,7 @@
   </header>
 
   <main id="main-content" class="container">
-    <!-- KPI Metrics -->
+    <!-- Top KPI Metrics -->
     <section class="kpi-grid" aria-label="Live summary metrics">
       <div class="kpi-card">
         <div class="kpi-head">
@@ -1322,7 +832,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </div>
         <div id="kpi-guilds" class="kpi-value tabular">0</div>
-        <div class="kpi-sub">Tracked active targets</div>
+        <div class="kpi-sub">Active tracked guilds</div>
       </div>
 
       <div class="kpi-card">
@@ -1331,7 +841,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </div>
         <div id="kpi-bots" class="kpi-value tabular">0</div>
-        <div class="kpi-sub">Live squad workers</div>
+        <div class="kpi-sub">Live running workers</div>
       </div>
 
       <div class="kpi-card">
@@ -1353,16 +863,16 @@
       </div>
     </section>
 
-    <!-- Primary Workspace: Launch Controls + Live Logs -->
+    <!-- Primary Workspace -->
     <section class="workspace">
-      <!-- Left: Guild Launch & Guest Customization -->
+      <!-- Left: Guild Launch Controls -->
       <div class="panel">
         <div class="panel-header">
           <h2 class="panel-title">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Launch Guild Squad
           </h2>
-          <button type="button" id="autoload-btn" class="btn btn-sm" title="Resume saved squad files">Resume Saved</button>
+          <span class="opt-tag">Working Core · IST</span>
         </div>
 
         <div class="panel-body">
@@ -1375,7 +885,7 @@
                 </div>
                 <input
                   id="clan-id"
-                  name="clan_id"
+                  name="guild_id"
                   type="text"
                   inputmode="numeric"
                   autocomplete="off"
@@ -1411,36 +921,27 @@
                   <label for="region-select">Server Region</label>
                 </div>
                 <select id="region-select" name="region" class="select">
-                  <option value="IND">IND — India</option>
-                  <option value="BD" selected>BD — Bangladesh</option>
-                  <option value="ID">ID — Indonesia</option>
-                  <option value="SG">SG — Singapore</option>
-                  <option value="TH">TH — Thailand</option>
-                  <option value="VN">VN — Vietnam</option>
-                  <option value="PK">PK — Pakistan</option>
-                  <option value="ME">ME — Middle East</option>
-                  <option value="BR">BR — Brazil</option>
-                  <option value="NA">NA — North America</option>
+                  <option value="IND" selected>IND — India</option>
+                  <option value="BD">BD — Bangladesh</option>
                 </select>
               </div>
 
               <div class="field">
                 <div class="field-label-row">
-                  <span>Squad Size (Power)</span>
-                  <span class="opt-tag tabular" id="bot-count-tag">4 bots</span>
+                  <span>Launch Mode</span>
+                  <span class="opt-tag tabular" id="mode-tag">4 bots</span>
                 </div>
-                <div class="seg-group" role="group" aria-label="Squad count">
-                  <button type="button" class="seg-btn active" data-squads="1">1×4</button>
-                  <button type="button" class="seg-btn" data-squads="2">2×4</button>
-                  <button type="button" class="seg-btn" data-squads="3">3×4</button>
-                  <button type="button" class="seg-btn" data-squads="4">4×4</button>
+                <div class="seg-group" role="group" aria-label="Launch mode">
+                  <button type="button" class="seg-btn active" data-mode="1">1×4</button>
+                  <button type="button" class="seg-btn" data-mode="2">2×4</button>
+                  <button type="button" class="seg-btn" data-mode="3">Saved</button>
                 </div>
               </div>
             </div>
 
             <div class="divider"></div>
 
-            <!-- Guest ID Customization (Optional) -->
+            <!-- Optional Guest Name (max 8) & Bio (max 50) -->
             <div class="field">
               <div class="field-label-row">
                 <label for="guest-name">Guest ID Name <span class="opt-tag">(Optional)</span></label>
@@ -1448,7 +949,7 @@
               </div>
               <input
                 id="guest-name"
-                name="guest_name"
+                name="name_prefix"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
@@ -1457,7 +958,7 @@
                 class="input"
               />
               <span id="guest-name-err" class="field-error" role="alert"></span>
-              <span class="field-hint">Leave blank for auto-generated guest names. Multi-bot squads stay strictly within 8 chars.</span>
+              <span class="field-hint">Letters/numbers/underscore, max 8 chars. Leave blank for auto names.</span>
             </div>
 
             <div class="field">
@@ -1467,7 +968,7 @@
               </div>
               <textarea
                 id="guest-bio"
-                name="guest_bio"
+                name="custom_bio"
                 maxlength="50"
                 rows="2"
                 placeholder="Max 50 chars custom bio for generated guest IDs"
@@ -1476,35 +977,11 @@
               <span id="guest-bio-err" class="field-error" role="alert"></span>
             </div>
 
-            <div class="divider"></div>
-
-            <!-- Stable Working Engine Info -->
-            <div class="field">
-              <div class="field-label-row">
-                <span>Engine Mode</span>
-                <span class="opt-tag" id="power-speed-badge">Working Core (MULTI-GG)</span>
-              </div>
-              <div class="power-meta tabular" id="power-meta-text">
-                <span>Normal 1-thread Guest Gen · Exact Working BR Timings</span>
-                <span>IST (India Time)</span>
-              </div>
-            </div>
-
             <button type="submit" id="launch-btn" class="btn btn-primary">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Launch Guild Squad</span>
             </button>
           </form>
-
-          <div id="launch-progress" class="launch-progress" role="status" aria-live="polite">
-            <div class="progress-top">
-              <span id="progress-stage">Initializing…</span>
-              <span id="progress-pct" class="mono tabular">0%</span>
-            </div>
-            <div class="progress-track">
-              <div id="progress-fill" class="progress-fill"></div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1588,13 +1065,13 @@
     </div>
   </div>
 
-  <!-- Debug / Website Server Logs Modal -->
+  <!-- Debug Logs Modal -->
   <div id="debug-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="debug-modal-title" aria-hidden="true">
     <div class="debug-modal-card">
       <div class="debug-modal-head">
         <div>
           <h3 id="debug-modal-title" class="panel-title">Website &amp; Server Logs (IST)</h3>
-          <span id="debug-meta-sub" class="brand-sub">All raw stdout/stderr logs mirrored from Railway server</span>
+          <span id="debug-meta-sub" class="brand-sub">Raw server terminal output mirrored live</span>
         </div>
         <div class="log-toolbar">
           <button type="button" id="copy-debug-btn" class="btn btn-sm">Copy All</button>
@@ -1615,34 +1092,21 @@
       "use strict";
 
       const state = {
-        squads: 1,
-        powerMode: "normal",
+        launchMode: "1",
         logFilter: "all",
         logs: [],
-        seenLogIds: new Set(),
-        lastLogId: 0,
+        logCursor: 0,
         autoScroll: true,
         unreadLogs: 0,
         isProgrammaticScroll: false,
-        pendingRender: false,
         lastTotalGlory: 0,
         confirmAction: null,
-        sse: null,
-        pollTimer: null,
+        debugPollTimer: null,
       };
 
-      const POWER_META = {
-        normal:    { badge: "Garena-Safe Default", text: "Match interval: 2.2s · Reconnect: 2.0s (Zero Reset)", threads: "1 safe gen thread",  cls: "" },
-        turbo:     { badge: "Turbo Safe",          text: "Match interval: 1.8s · Reconnect: 1.6s",              threads: "2 smart gen threads", cls: "power-turbo" },
-        ultra:     { badge: "Ultra Speed",         text: "Match interval: 1.5s · Reconnect: 1.3s",              threads: "2 smart gen threads", cls: "power-ultra" },
-        overdrive: { badge: "Max Safe Overdrive",  text: "Match interval: 1.2s · Reconnect: 1.0s",              threads: "3 smart gen threads", cls: "power-overdrive" },
-      };
-
-      // DOM Refs
       const $ = (id) => document.getElementById(id);
-      const ssePill = $("sse-pill");
-      const sseLabel = $("sse-label");
-      const powerPillVal = $("power-pill-val");
+      const livePill = $("live-pill");
+      const liveLabel = $("live-label");
       const uptimePill = $("uptime-pill");
       const kpiGuilds = $("kpi-guilds");
       const kpiBots = $("kpi-bots");
@@ -1660,14 +1124,8 @@
       const guestBioInput = $("guest-bio");
       const guestBioCount = $("guest-bio-count");
       const guestBioErr = $("guest-bio-err");
-      const botCountTag = $("bot-count-tag");
+      const modeTag = $("mode-tag");
       const launchBtn = $("launch-btn");
-      const launchProgress = $("launch-progress");
-      const progressStage = $("progress-stage");
-      const progressPct = $("progress-pct");
-      const progressFill = $("progress-fill");
-      const powerSpeedBadge = $("power-speed-badge");
-      const powerMetaText = $("power-meta-text");
 
       const logViewport = $("log-viewport");
       const logEmptyState = $("log-empty-state");
@@ -1675,10 +1133,23 @@
       const resumeLiveLabel = $("resume-live-label");
       const autoScrollIndicator = $("autoscroll-indicator");
       const logCountLabel = $("log-count-label");
-      const clearLogsBtn = $("clear-logs-btn");
       const copyLogsBtn = $("copy-logs-btn");
       const refreshLogsBtn = $("refresh-logs-btn");
       const refreshLogsIcon = $("refresh-logs-icon");
+      const clearLogsBtn = $("clear-logs-btn");
+
+      const guildsContainer = $("guilds-container");
+      const guildsCountBadge = $("guilds-count-badge");
+      const stopAllBtn = $("stop-all-btn");
+      const refreshGuildsBtn = $("refresh-guilds-btn");
+      const refreshIcon = $("refresh-icon");
+
+      const confirmModal = $("confirm-modal");
+      const modalTitle = $("modal-title");
+      const modalDesc = $("modal-desc");
+      const modalCancelBtn = $("modal-cancel-btn");
+      const modalConfirmBtn = $("modal-confirm-btn");
+
       const openDebugBtn = $("open-debug-btn");
       const debugModal = $("debug-modal");
       const debugLogsBody = $("debug-logs-body");
@@ -1688,21 +1159,8 @@
       const clearDebugBtn = $("clear-debug-btn");
       const closeDebugBtn = $("close-debug-btn");
 
-      const guildsContainer = $("guilds-container");
-      const guildsCountBadge = $("guilds-count-badge");
-      const stopAllBtn = $("stop-all-btn");
-      const refreshGuildsBtn = $("refresh-guilds-btn");
-      const refreshIcon = $("refresh-icon");
-      const autoloadBtn = $("autoload-btn");
-
-      const confirmModal = $("confirm-modal");
-      const modalTitle = $("modal-title");
-      const modalDesc = $("modal-desc");
-      const modalCancelBtn = $("modal-cancel-btn");
-      const modalConfirmBtn = $("modal-confirm-btn");
       const toastRegion = $("toast-region");
 
-      // Utilities
       function escapeHtml(str) {
         return String(str ?? "")
           .replace(/&/g, "&amp;")
@@ -1736,7 +1194,49 @@
         }, 3000);
       }
 
-      // Character counters (strict 8 for name, 50 for bio)
+      async function copyTextSafe(txt) {
+        if (!txt) return false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          ta.remove();
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function classifyLog(msg) {
+        const up = String(msg || "").toUpperCase();
+        if (up.includes("GLORY")) return "glory";
+        if (up.includes("[MATCH") || up.includes("MATCH FOUND") || up.includes("END CMD=") || up.includes("FINISHED NATURALLY") || up.includes("[SEARCH]")) return "match";
+        if (up.includes("[SQUAD]") || up.includes("[TEAM]") || up.includes("GUILD") || up.includes("FULL TEAM")) return "squad";
+        if (up.includes("ERROR") || up.includes("FAILED") || up.includes("BANNED") || up.includes("ERRNO")) return "error";
+        return "system";
+      }
+
+      function tagForCategory(cat) {
+        switch (cat) {
+          case "glory": return { cls: "glory", txt: "GLORY" };
+          case "match": return { cls: "match", txt: "MATCH" };
+          case "squad": return { cls: "squad", txt: "SQUAD" };
+          case "error": return { cls: "error", txt: "ERROR" };
+          default:      return { cls: "",      txt: "SYS" };
+        }
+      }
+
+      // Character counters (strict 8 name, 50 bio)
       function updateCharCounter(input, counterEl, errEl, maxLen, label) {
         const len = input.value.length;
         counterEl.textContent = `${len}/${maxLen}`;
@@ -1773,49 +1273,14 @@
         }
       });
 
-      // Squad count selector
-      document.querySelectorAll("[data-squads]").forEach((btn) => {
+      // Launch Mode Selector ("1" = 4 bots, "2" = 8 bots, "3" = Saved)
+      const MODE_LABELS = { "1": "4 bots", "2": "8 bots", "3": "Saved JSON" };
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.squads = Number(btn.dataset.squads) || 1;
-          document.querySelectorAll("[data-squads]").forEach((b) => b.classList.remove("active"));
+          state.launchMode = btn.dataset.mode || "1";
+          document.querySelectorAll("[data-mode]").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
-          botCountTag.textContent = `${state.squads * 4} bots`;
-        });
-      });
-
-      // Power Mode selector
-      function paintPowerMode(mode) {
-        const key = POWER_META[mode] ? mode : "normal";
-        state.powerMode = key;
-        const meta = POWER_META[key];
-        powerPillVal.textContent = key.toUpperCase();
-        powerSpeedBadge.textContent = meta.badge;
-        powerMetaText.innerHTML = `<span>${escapeHtml(meta.text)}</span><span>${escapeHtml(meta.threads)}</span>`;
-        document.querySelectorAll("[data-power]").forEach((b) => {
-          b.className = "seg-btn";
-          if (b.dataset.power === key) {
-            b.classList.add("active");
-            if (meta.cls) b.classList.add(meta.cls);
-          }
-        });
-      }
-
-      document.querySelectorAll("[data-power]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const targetMode = btn.dataset.power;
-          paintPowerMode(targetMode);
-          try {
-            const r = await fetch("/api/power", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mode: targetMode }),
-            });
-            const d = await r.json();
-            if (!d.ok) throw new Error(d.error || "Failed to switch power mode");
-            showToast(`Power mode set to ${targetMode.toUpperCase()}`, "success");
-          } catch (err) {
-            showToast(err.message, "error");
-          }
+          modeTag.textContent = MODE_LABELS[state.launchMode] || "4 bots";
         });
       });
 
@@ -1829,9 +1294,11 @@
       function scrollLogsToBottom() {
         state.isProgrammaticScroll = true;
         logViewport.scrollTop = logViewport.scrollHeight;
-        requestAnimationFrame(() => {
-          state.isProgrammaticScroll = false;
-        });
+        requestAnimationFrame(() => { state.isProgrammaticScroll = false; });
+      }
+
+      function updateResumePill() {
+        resumeLiveLabel.textContent = state.unreadLogs > 0 ? `Resume Live (${state.unreadLogs} new)` : "Resume Live";
       }
 
       function setAutoScroll(enabled) {
@@ -1849,77 +1316,43 @@
         }
       }
 
-      function updateResumePill() {
-        if (state.unreadLogs > 0) {
-          resumeLiveLabel.textContent = `Resume Live (${state.unreadLogs} new)`;
-        } else {
-          resumeLiveLabel.textContent = "Resume Live";
-        }
-      }
-
-      // Immediately disengage auto-scroll on upward wheel or scroll gesture
       logViewport.addEventListener("wheel", (e) => {
-        if (e.deltaY < 0 && state.autoScroll) {
-          setAutoScroll(false);
-        }
+        if (e.deltaY < 0 && state.autoScroll) setAutoScroll(false);
       }, { passive: true });
 
       let touchStartY = 0;
       logViewport.addEventListener("touchstart", (e) => {
-        if (e.touches && e.touches.length) {
-          touchStartY = e.touches[0].clientY;
-        }
+        if (e.touches && e.touches.length) touchStartY = e.touches[0].clientY;
       }, { passive: true });
-
       logViewport.addEventListener("touchmove", (e) => {
         if (e.touches && e.touches.length) {
-          const dy = e.touches[0].clientY - touchStartY;
-          if (dy > 6 && state.autoScroll) {
-            setAutoScroll(false);
-          }
+          if (e.touches[0].clientY - touchStartY > 6 && state.autoScroll) setAutoScroll(false);
         }
       }, { passive: true });
 
       logViewport.addEventListener("scroll", () => {
         if (state.isProgrammaticScroll) return;
         const atBottom = isNearBottom();
-        if (!atBottom && state.autoScroll) {
-          setAutoScroll(false);
-        } else if (atBottom && !state.autoScroll) {
-          setAutoScroll(true);
-        }
+        if (!atBottom && state.autoScroll) setAutoScroll(false);
+        else if (atBottom && !state.autoScroll) setAutoScroll(true);
       }, { passive: true });
 
-      resumeLiveBtn.addEventListener("click", () => {
-        setAutoScroll(true);
-      });
-
-      function tagForCategory(cat) {
-        switch (cat) {
-          case "glory": return { cls: "glory", txt: "GLORY" };
-          case "match": return { cls: "match", txt: "MATCH" };
-          case "squad": return { cls: "squad", txt: "SQUAD" };
-          case "gen":   return { cls: "gen",   txt: "GEN" };
-          case "error": return { cls: "error", txt: "ERROR" };
-          default:      return { cls: "",      txt: "SYS" };
-        }
-      }
-
-      function createLogRowEl(item) {
-        const cat = item.category || "system";
-        const tag = tagForCategory(cat);
-        const row = document.createElement("div");
-        row.className = `log-row cat-${cat}`;
-        row.innerHTML =
-          `<span class="log-time tabular">${escapeHtml(item.time || "--:--:--")}</span>` +
-          `<span class="log-tag ${tag.cls}">${tag.txt}</span>` +
-          `<span class="log-msg">${escapeHtml(item.message || "")}</span>`;
-        return row;
-      }
+      resumeLiveBtn.addEventListener("click", () => setAutoScroll(true));
 
       function matchesFilter(item) {
         if (state.logFilter === "all") return true;
-        return (item.category || "system") === state.logFilter;
+        return item.category === state.logFilter;
+      }
+
+      function createLogRowEl(item) {
+        const tag = tagForCategory(item.category);
+        const row = document.createElement("div");
+        row.className = `log-row cat-${item.category}`;
+        row.innerHTML =
+          `<span class="log-time tabular">${escapeHtml(item.time || "")}</span>` +
+          `<span class="log-tag ${tag.cls}">${tag.txt}</span>` +
+          `<span class="log-msg">${escapeHtml(item.message || "")}</span>`;
+        return row;
       }
 
       function renderAllFilteredLogs() {
@@ -1930,9 +1363,7 @@
           logViewport.appendChild(logEmptyState);
         } else {
           const frag = document.createDocumentFragment();
-          for (const item of filtered) {
-            frag.appendChild(createLogRowEl(item));
-          }
+          for (const item of filtered) frag.appendChild(createLogRowEl(item));
           logViewport.appendChild(frag);
         }
         logCountLabel.textContent = `${filtered.length} lines · IST`;
@@ -1945,31 +1376,22 @@
         }
       }
 
-      function appendLogEntry(item) {
-        if (!item || typeof item !== "object") return;
-        const id = Number(item.id || 0);
-        if (id > 0) {
-          if (state.seenLogIds.has(id)) return;
-          state.seenLogIds.add(id);
-          if (id > state.lastLogId) state.lastLogId = id;
-        }
+      function appendLogEntry(raw) {
+        const item = {
+          time: raw.time || "",
+          message: raw.message || "",
+          category: classifyLog(raw.message),
+        };
         state.logs.push(item);
-        if (state.logs.length > 600) {
-          const removed = state.logs.shift();
-          if (removed && removed.id) state.seenLogIds.delete(removed.id);
-        }
+        if (state.logs.length > 700) state.logs.shift();
 
         if (matchesFilter(item)) {
-          if (logEmptyState.parentNode === logViewport) {
-            logEmptyState.remove();
-          }
+          if (logEmptyState.parentNode === logViewport) logEmptyState.remove();
           logViewport.appendChild(createLogRowEl(item));
-          // Cap DOM nodes for 60fps mobile performance
-          while (logViewport.children.length > 500) {
+          while (logViewport.children.length > 550) {
             logViewport.removeChild(logViewport.firstElementChild);
           }
           logCountLabel.textContent = `${logViewport.children.length} lines · IST`;
-
           if (state.autoScroll) {
             scrollLogsToBottom();
           } else {
@@ -1977,6 +1399,29 @@
             updateResumePill();
             resumeLiveBtn.classList.add("visible");
           }
+        }
+      }
+
+      async function pollLogs(reset = false) {
+        try {
+          const after = reset ? 0 : state.logCursor;
+          const r = await fetch(`/api/terminal-logs?after=${after}`, { cache: "no-store" });
+          if (!r.ok) throw new Error("Log fetch failed");
+          const d = await r.json();
+          livePill.className = "status-pill live";
+          liveLabel.textContent = "Live";
+          if (reset) {
+            state.logs = [];
+            state.logCursor = 0;
+            renderAllFilteredLogs();
+          }
+          if (Array.isArray(d.lines) && d.lines.length) {
+            for (const ln of d.lines) appendLogEntry(ln);
+          }
+          if (typeof d.next === "number") state.logCursor = d.next;
+        } catch (_) {
+          livePill.className = "status-pill warn";
+          liveLabel.textContent = "Reconnecting…";
         }
       }
 
@@ -1989,74 +1434,105 @@
         });
       });
 
-      clearLogsBtn.addEventListener("click", async () => {
-        try {
-          await fetch("/api/logs/clear", { method: "POST" });
-          state.logs = [];
-          state.seenLogIds.clear();
-          state.unreadLogs = 0;
-          renderAllFilteredLogs();
-          showToast("Logs cleared", "info");
-        } catch (err) {
-          showToast("Failed to clear logs", "error");
-        }
+      copyLogsBtn.addEventListener("click", async () => {
+        const filtered = state.logs.filter(matchesFilter);
+        if (!filtered.length) return showToast("No logs to copy", "info");
+        const txt = filtered.map((x) => `[${x.time} IST] [${x.category.toUpperCase()}] ${x.message}`).join("\n");
+        const ok = await copyTextSafe(txt);
+        showToast(ok ? `Copied ${filtered.length} log line(s)` : "Copy failed", ok ? "success" : "error");
       });
 
       refreshLogsBtn.addEventListener("click", async () => {
         refreshLogsIcon.classList.add("spin");
         refreshLogsBtn.disabled = true;
+        await pollLogs(true);
+        showToast("Live logs refreshed", "success");
+        setTimeout(() => {
+          refreshLogsIcon.classList.remove("spin");
+          refreshLogsBtn.disabled = false;
+        }, 280);
+      });
+
+      clearLogsBtn.addEventListener("click", async () => {
         try {
-          const r = await fetch("/api/logs/snapshot?limit=300", { cache: "no-store" });
-          if (!r.ok) throw new Error("Snapshot failed");
-          const d = await r.json();
-          if (d.ok && Array.isArray(d.logs)) {
-            for (const item of d.logs) {
-              appendLogEntry(item);
-            }
-          }
-          if (!state.sse || state.sse.readyState === EventSource.CLOSED) {
-            connectLogStream();
-          }
-          showToast("Live logs refreshed", "success");
-        } catch (err) {
-          showToast("Failed to refresh logs", "error");
-        } finally {
-          setTimeout(() => {
-            refreshLogsIcon.classList.remove("spin");
-            refreshLogsBtn.disabled = false;
-          }, 300);
+          await fetch("/api/terminal-logs/clear", { method: "POST" });
+          state.logs = [];
+          state.unreadLogs = 0;
+          renderAllFilteredLogs();
+          showToast("Logs cleared", "info");
+        } catch (_) {
+          showToast("Failed to clear logs", "error");
         }
       });
 
-      // SSE Real-Time Log Stream
-      function connectLogStream() {
-        if (state.sse) {
-          try { state.sse.close(); } catch (_) {}
+      // ============================================================
+      // DEBUG LOGS MODAL (Raw Server Logs)
+      // ============================================================
+      let rawDebugLines = [];
+
+      async function loadDebugLogs() {
+        try {
+          const r = await fetch("/api/terminal-logs?after=0", { cache: "no-store" });
+          const d = await r.json();
+          rawDebugLines = Array.isArray(d.lines) ? d.lines : [];
+          debugMetaSub.textContent = `Server Time: ${d.server_time || "IST"} · ${rawDebugLines.length} line(s)`;
+          if (!rawDebugLines.length) {
+            debugLogsBody.textContent = "No server logs recorded yet.";
+            return;
+          }
+          const nearEnd = (debugLogsBody.scrollHeight - debugLogsBody.scrollTop - debugLogsBody.clientHeight) <= 32;
+          debugLogsBody.innerHTML = rawDebugLines.map((x) =>
+            `<div class="debug-line">[${escapeHtml(x.time)} IST] ${escapeHtml(x.message)}</div>`
+          ).join("");
+          if (nearEnd) debugLogsBody.scrollTop = debugLogsBody.scrollHeight;
+        } catch (_) {
+          debugLogsBody.textContent = "Failed to load server logs.";
         }
-        const url = `/api/logs/stream?since=${state.lastLogId}`;
-        const es = new EventSource(url);
-        state.sse = es;
-
-        es.onopen = () => {
-          ssePill.className = "status-pill live";
-          sseLabel.textContent = "Live Stream";
-        };
-
-        es.onmessage = (ev) => {
-          try {
-            const item = JSON.parse(ev.data);
-            appendLogEntry(item);
-          } catch (_) {}
-        };
-
-        es.onerror = () => {
-          ssePill.className = "status-pill warn";
-          sseLabel.textContent = "Reconnecting…";
-        };
       }
 
+      function openDebugModal() {
+        debugModal.classList.add("open");
+        debugModal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("modal-open");
+        loadDebugLogs();
+        if (state.debugPollTimer) clearInterval(state.debugPollTimer);
+        state.debugPollTimer = setInterval(loadDebugLogs, 2500);
+      }
+
+      function closeDebugModal() {
+        debugModal.classList.remove("open");
+        debugModal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("modal-open");
+        if (state.debugPollTimer) {
+          clearInterval(state.debugPollTimer);
+          state.debugPollTimer = null;
+        }
+      }
+
+      openDebugBtn.addEventListener("click", openDebugModal);
+      closeDebugBtn.addEventListener("click", closeDebugModal);
+      debugModal.addEventListener("click", (e) => { if (e.target === debugModal) closeDebugModal(); });
+      refreshDebugBtn.addEventListener("click", async () => {
+        await loadDebugLogs();
+        showToast("Server logs refreshed", "success");
+      });
+      copyDebugBtn.addEventListener("click", async () => {
+        if (!rawDebugLines.length) return showToast("No server logs to copy", "info");
+        const txt = rawDebugLines.map((x) => `[${x.time} IST] ${x.message}`).join("\n");
+        const ok = await copyTextSafe(txt);
+        showToast(ok ? `Copied ${rawDebugLines.length} line(s)` : "Copy failed", ok ? "success" : "error");
+      });
+      clearDebugBtn.addEventListener("click", async () => {
+        await fetch("/api/terminal-logs/clear", { method: "POST" });
+        rawDebugLines = [];
+        state.logs = [];
+        renderAllFilteredLogs();
+        debugLogsBody.textContent = "Server logs cleared.";
+        showToast("Server logs cleared", "info");
+      });
+
       // ============================================================
-      // CONFIRMATION MODAL (Delete Single Guild & Stop All)
+      // CONFIRMATION MODAL
       // ============================================================
       function openConfirmModal({ title, desc, confirmText, onConfirm }) {
         modalTitle.textContent = title;
@@ -2078,12 +1554,11 @@
       }
 
       modalCancelBtn.addEventListener("click", closeConfirmModal);
-      confirmModal.addEventListener("click", (e) => {
-        if (e.target === confirmModal) closeConfirmModal();
-      });
+      confirmModal.addEventListener("click", (e) => { if (e.target === confirmModal) closeConfirmModal(); });
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && confirmModal.classList.contains("open")) {
-          closeConfirmModal();
+        if (e.key === "Escape") {
+          if (confirmModal.classList.contains("open")) closeConfirmModal();
+          if (debugModal.classList.contains("open")) closeDebugModal();
         }
       });
 
@@ -2091,7 +1566,7 @@
         if (!state.confirmAction) return;
         const fn = state.confirmAction;
         modalConfirmBtn.disabled = true;
-        const origText = modalConfirmBtn.textContent;
+        const orig = modalConfirmBtn.textContent;
         modalConfirmBtn.textContent = "Stopping…";
         try {
           await fn();
@@ -2099,7 +1574,7 @@
         } catch (err) {
           showToast(err.message || "Action failed", "error");
           modalConfirmBtn.disabled = false;
-          modalConfirmBtn.textContent = origText;
+          modalConfirmBtn.textContent = orig;
         }
       });
 
@@ -2107,10 +1582,11 @@
       // ACTIVE GUILDS RENDERING & ACTIONS
       // ============================================================
       function renderGuilds(guilds) {
-        guildsCountBadge.textContent = `${guilds.length} active`;
-        stopAllBtn.disabled = guilds.length === 0;
+        const activeList = guilds.filter((g) => g.status !== "stopped");
+        guildsCountBadge.textContent = `${activeList.length} active`;
+        stopAllBtn.disabled = activeList.length === 0;
 
-        if (!guilds.length) {
+        if (!activeList.length) {
           guildsContainer.innerHTML = `
             <div class="empty-guilds" style="grid-column: 1 / -1;">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -2122,17 +1598,14 @@
         }
 
         const frag = document.createDocumentFragment();
-        for (const g of guilds) {
+        for (const g of activeList) {
           const card = document.createElement("article");
           card.className = "guild-card";
 
+          const statusCls = g.status === "running" ? "running" : (g.status === "preparing" ? "preparing" : "");
           const metaChips = [];
-          if (g.guest_name) {
-            metaChips.push(`<span class="meta-chip">Guest Name: <strong class="mono">${escapeHtml(g.guest_name)}</strong></span>`);
-          }
-          if (g.guest_bio) {
-            metaChips.push(`<span class="meta-chip" title="${escapeHtml(g.guest_bio)}">Bio: ${escapeHtml(g.guest_bio)}</span>`);
-          }
+          if (g.guest_name) metaChips.push(`<span class="meta-chip">Guest Name: <strong class="mono">${escapeHtml(g.guest_name)}</strong></span>`);
+          if (g.guest_bio) metaChips.push(`<span class="meta-chip" title="${escapeHtml(g.guest_bio)}">Bio: ${escapeHtml(g.guest_bio)}</span>`);
 
           const botsHtml = (g.bots || []).map((b) => {
             const st = String(b.status || "OFFLINE").toUpperCase();
@@ -2144,7 +1617,7 @@
               <div class="bot-row">
                 <div class="bot-name-col">
                   <span class="bot-nick">${escapeHtml(b.nickname)}</span>
-                  <span class="bot-uid">UID ${escapeHtml(b.uid)} · ${b.matches_played} matches · +${b.earned_glory} glory</span>
+                  <span class="bot-uid">UID ${escapeHtml(b.uid)} · ${b.matches_played} matches</span>
                 </div>
                 <span class="bot-status ${stCls}">${escapeHtml(st)}</span>
               </div>
@@ -2154,20 +1627,20 @@
           card.innerHTML = `
             <div class="guild-top">
               <div class="guild-ident">
-                <h3 class="guild-name">${escapeHtml(g.guild_name)}</h3>
+                <h3 class="guild-name">${escapeHtml(g.guild_name || `Guild ${g.guild_id}`)}</h3>
                 <div class="guild-sub-row">
-                  <button type="button" class="copy-id-btn" data-copy="${escapeHtml(g.clan_id)}" aria-label="Copy Guild ID ${escapeHtml(g.clan_id)}">
-                    <span>ID: ${escapeHtml(g.clan_id)}</span>
+                  <button type="button" class="copy-id-btn" data-copy="${escapeHtml(g.guild_id)}">
+                    <span>ID: ${escapeHtml(g.guild_id)}</span>
                   </button>
                   <span class="region-chip">${escapeHtml(g.region)}</span>
-                  <span class="region-chip tabular">${g.squad_count} squad${g.squad_count === 1 ? "" : "s"}</span>
+                  <span class="region-chip ${statusCls}">${escapeHtml(String(g.status || "running").toUpperCase())}</span>
                 </div>
               </div>
               <button
                 type="button"
                 class="btn btn-danger btn-sm"
-                data-delete-guild="${escapeHtml(g.clan_id)}"
-                data-delete-name="${escapeHtml(g.guild_name)}"
+                data-delete-guild="${escapeHtml(g.guild_id)}"
+                data-delete-name="${escapeHtml(g.guild_name || g.guild_id)}"
               >
                 Delete Guild
               </button>
@@ -2176,7 +1649,7 @@
             <div class="guild-stats">
               <div class="gstat">
                 <span class="gstat-label">Active Bots</span>
-                <span class="gstat-val accent tabular">${g.active_bots}/${g.total_bots}</span>
+                <span class="gstat-val accent tabular">${g.alive_bots}/${g.total_bots}</span>
                 <span class="gstat-note">Live workers</span>
               </div>
               <div class="gstat">
@@ -2198,7 +1671,7 @@
                 <span>View ${g.total_bots} Squad Bot${g.total_bots === 1 ? "" : "s"}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </summary>
-              <div class="bots-list">${botsHtml || '<span class="field-hint">No bots registered yet.</span>'}</div>
+              <div class="bots-list">${botsHtml || '<span class="field-hint">Preparing squad bots…</span>'}</div>
             </details>
           `;
 
@@ -2209,91 +1682,66 @@
         guildsContainer.appendChild(frag);
       }
 
-      // Delegated events inside Active Guilds grid
       guildsContainer.addEventListener("click", (e) => {
         const copyBtn = e.target.closest("[data-copy]");
         if (copyBtn) {
-          const val = copyBtn.dataset.copy;
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(val).catch(() => {});
-          }
+          copyTextSafe(copyBtn.dataset.copy);
           const orig = copyBtn.innerHTML;
           copyBtn.classList.add("copied");
           copyBtn.textContent = "Copied";
-          setTimeout(() => {
-            copyBtn.classList.remove("copied");
-            copyBtn.innerHTML = orig;
-          }, 1500);
+          setTimeout(() => { copyBtn.classList.remove("copied"); copyBtn.innerHTML = orig; }, 1400);
           return;
         }
 
         const delBtn = e.target.closest("[data-delete-guild]");
         if (delBtn) {
-          const cid = delBtn.dataset.deleteGuild;
-          const gname = delBtn.dataset.deleteName || `Guild ${cid}`;
+          const gid = delBtn.dataset.deleteGuild;
+          const gname = delBtn.dataset.deleteName || `Guild ${gid}`;
           openConfirmModal({
             title: `Delete ${gname}?`,
-            desc: `All active bots running for Guild ID ${cid} will be stopped immediately and its squad files will be removed.`,
+            desc: `All active bots running for Guild ID ${gid} will be stopped immediately. Click OK to confirm.`,
             confirmText: "OK, Stop & Delete",
             onConfirm: async () => {
-              const r = await fetch("/api/guild/delete", {
+              const r = await fetch("/api/guild/stop", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ clan_id: cid }),
+                body: JSON.stringify({ guild_id: gid, remove: true }),
               });
               const d = await r.json();
-              if (!d.ok) throw new Error(d.error || "Failed to delete guild");
-              showToast(`Stopped ${gname} (${d.stopped_bots} bot worker${d.stopped_bots === 1 ? "" : "s"})`, "warning");
-              await fetchDashboardState();
+              if (!d.ok) throw new Error(d.error || "Failed to stop guild");
+              showToast(`Stopped ${gname} (${d.stopped || 0} bot worker(s))`, "warning");
+              await fetchGuildsState();
             },
           });
         }
       });
 
-      // Global Stop All button (with Confirmation Modal)
       stopAllBtn.addEventListener("click", () => {
         openConfirmModal({
           title: "Stop All Active Guilds?",
-          desc: "This will immediately stop every running bot worker across all active guilds and clear all active squads. Click OK to confirm.",
+          desc: "This will immediately stop every running bot across all active guilds. Click OK to confirm.",
           confirmText: "OK, Stop All",
           onConfirm: async () => {
             const r = await fetch("/api/guild/stop_all", { method: "POST" });
             const d = await r.json();
             if (!d.ok) throw new Error(d.error || "Stop all failed");
-            showToast(`All bots stopped (${d.stopped_bots} worker${d.stopped_bots === 1 ? "" : "s"})`, "warning");
-            await fetchDashboardState();
+            showToast(`All bots stopped (${d.stopped_bots || 0} worker(s))`, "warning");
+            await fetchGuildsState();
           },
         });
       });
 
-      // Autoload saved squads button
-      autoloadBtn.addEventListener("click", async () => {
-        autoloadBtn.disabled = true;
-        autoloadBtn.textContent = "Resuming…";
-        try {
-          const r = await fetch("/api/guild/autoload", { method: "POST" });
-          const d = await r.json();
-          showToast(d.started > 0 ? `Resumed ${d.started} saved bot(s)` : "No saved squads found to resume", d.started > 0 ? "success" : "info");
-          await fetchDashboardState();
-        } catch (err) {
-          showToast("Failed to resume saved squads", "error");
-        } finally {
-          autoloadBtn.disabled = false;
-          autoloadBtn.textContent = "Resume Saved";
-        }
-      });
-
-      // Launch Guild Form Submit
+      // Launch Guild Form Submit -> MULTI-GG exact working POST /api/setup-config
       launchForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const clanId = clanIdInput.value.trim();
+        const guildId = clanIdInput.value.trim();
         const guildName = guildNameInput.value.trim();
-        const guestName = guestNameInput.value.trim();
-        const guestBio = guestBioInput.value.trim();
+        const namePrefix = guestNameInput.value.trim();
+        const customBio = guestBioInput.value.trim();
         const region = regionSelect.value;
 
         let valid = true;
-        if (!clanId || !/^\d{5,20}$/.test(clanId)) {
+        if (!guildId || !/^\d{5,20}$/.test(guildId)) {
           clanIdInput.classList.add("invalid");
           clanIdErr.textContent = "Enter a valid numeric Guild ID (5–20 digits).";
           clanIdErr.classList.add("visible");
@@ -2303,11 +1751,11 @@
           clanIdErr.classList.remove("visible");
         }
 
-        if (guestName.length > 8) {
+        if (namePrefix.length > 8) {
           updateCharCounter(guestNameInput, guestNameCount, guestNameErr, 8, "Guest name");
           valid = false;
         }
-        if (guestBio.length > 50) {
+        if (customBio.length > 50) {
           updateCharCounter(guestBioInput, guestBioCount, guestBioErr, 50, "Guest bio");
           valid = false;
         }
@@ -2317,26 +1765,23 @@
         launchBtn.innerHTML = `<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Launching…</span>`;
 
         try {
-          const r = await fetch("/api/guild/launch", {
+          const r = await fetch("/api/setup-config", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              clan_id: clanId,
-              guild_name: guildName,
+              launch_mode: state.launchMode,
               region,
-              squads: state.squads,
-              count: state.squads * 4,
-              guest_name: guestName,
-              guest_bio: guestBio,
-              power_mode: state.powerMode,
+              guild_id: guildId,
+              guild_name: guildName,
+              name_prefix: namePrefix,
+              custom_bio: customBio,
             }),
           });
           const d = await r.json();
-          if (!r.ok || !d.ok) {
-            throw new Error(d.error || "Launch failed");
-          }
-          showToast(d.msg || "Guild squad launched", "success");
-          await fetchDashboardState();
+          if (!r.ok || !d.ok) throw new Error(d.error || "Launch failed");
+          showToast(d.message || "Guild squad queued!", "success");
+          await fetchGuildsState();
+          await pollLogs(false);
         } catch (err) {
           showToast(err.message, "error");
         } finally {
@@ -2345,8 +1790,7 @@
         }
       });
 
-      // Live Dashboard State Polling
-      async function fetchDashboardState(manual = false) {
+      async function fetchGuildsState(manual = false) {
         if (manual) refreshIcon.classList.add("spin");
         try {
           const r = await fetch("/api/guilds", { cache: "no-store" });
@@ -2366,154 +1810,21 @@
             kpiGlory.classList.add("kpi-flash");
           }
           state.lastTotalGlory = newGlory;
-
           uptimePill.textContent = formatUptime(d.uptime);
-          if (d.power_mode && d.power_mode !== state.powerMode) {
-            paintPowerMode(d.power_mode);
-          }
-
-          // Launch progress bar
-          if (d.creating && d.create_meta && d.create_meta.active) {
-            const total = Math.max(1, Number(d.create_meta.total || 4));
-            const done = Math.min(total, Number(d.create_meta.done || 0));
-            const pct = Math.max(8, Math.round((done / total) * 100));
-            launchProgress.classList.add("visible");
-            progressStage.textContent = d.create_meta.stage_text || "Launching squad…";
-            progressPct.textContent = `${done}/${total}`;
-            progressFill.style.transform = `scaleX(${pct / 100})`;
-          } else {
-            launchProgress.classList.remove("visible");
-          }
-
           renderGuilds(d.guilds || []);
         } catch (_) {
         } finally {
-          if (manual) {
-            setTimeout(() => refreshIcon.classList.remove("spin"), 320);
-          }
+          if (manual) setTimeout(() => refreshIcon.classList.remove("spin"), 300);
         }
       }
 
-      refreshGuildsBtn.addEventListener("click", () => fetchDashboardState(true));
-
-      async function copyTextSafe(txt) {
-        if (!txt) return false;
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(txt);
-            return true;
-          }
-        } catch (_) {}
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = txt;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          const ok = document.execCommand("copy");
-          ta.remove();
-          return ok;
-        } catch (_) {
-          return false;
-        }
-      }
-
-      copyLogsBtn.addEventListener("click", async () => {
-        const filtered = state.logs.filter(matchesFilter);
-        if (!filtered.length) {
-          showToast("No logs to copy", "info");
-          return;
-        }
-        const text = filtered.map((x) => `[${x.time || ""} IST] [${String(x.category || "SYS").toUpperCase()}] ${x.message || ""}`).join("\n");
-        const ok = await copyTextSafe(text);
-        showToast(ok ? `Copied ${filtered.length} log line(s)` : "Copy failed", ok ? "success" : "error");
-      });
-
-      let rawDebugCache = [];
-      let debugPollTimer = null;
-
-      async function loadDebugLogs() {
-        try {
-          const r = await fetch("/api/debug/logs?limit=800", { cache: "no-store" });
-          const d = await r.json();
-          if (!d.ok) return;
-          rawDebugCache = d.logs || [];
-          debugMetaSub.textContent = `Server Time: ${d.server_time || "IST"} · ${rawDebugCache.length} line(s)`;
-          if (!rawDebugCache.length) {
-            debugLogsBody.textContent = "No server logs recorded yet.";
-            return;
-          }
-          const wasNearBottom = (debugLogsBody.scrollHeight - debugLogsBody.scrollTop - debugLogsBody.clientHeight) <= 32;
-          debugLogsBody.innerHTML = rawDebugCache.map((x) => {
-            const cls = x.stream === "stderr" ? "debug-line stderr" : "debug-line";
-            return `<div class="${cls}">${escapeHtml(x.line)}</div>`;
-          }).join("");
-          if (wasNearBottom) {
-            debugLogsBody.scrollTop = debugLogsBody.scrollHeight;
-          }
-        } catch (_) {
-          debugLogsBody.textContent = "Failed to load server logs.";
-        }
-      }
-
-      function openDebugModal() {
-        debugModal.classList.add("open");
-        debugModal.setAttribute("aria-hidden", "false");
-        document.body.classList.add("modal-open");
-        loadDebugLogs();
-        if (debugPollTimer) clearInterval(debugPollTimer);
-        debugPollTimer = setInterval(loadDebugLogs, 2500);
-      }
-
-      function closeDebugModal() {
-        debugModal.classList.remove("open");
-        debugModal.setAttribute("aria-hidden", "true");
-        document.body.classList.remove("modal-open");
-        if (debugPollTimer) {
-          clearInterval(debugPollTimer);
-          debugPollTimer = null;
-        }
-      }
-
-      openDebugBtn.addEventListener("click", openDebugModal);
-      closeDebugBtn.addEventListener("click", closeDebugModal);
-      debugModal.addEventListener("click", (e) => {
-        if (e.target === debugModal) closeDebugModal();
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && debugModal.classList.contains("open")) {
-          closeDebugModal();
-        }
-      });
-
-      refreshDebugBtn.addEventListener("click", async () => {
-        await loadDebugLogs();
-        showToast("Server logs refreshed", "success");
-      });
-
-      copyDebugBtn.addEventListener("click", async () => {
-        if (!rawDebugCache.length) {
-          showToast("No server logs to copy", "info");
-          return;
-        }
-        const text = rawDebugCache.map((x) => x.line).join("\n");
-        const ok = await copyTextSafe(text);
-        showToast(ok ? `Copied ${rawDebugCache.length} server log line(s)` : "Copy failed", ok ? "success" : "error");
-      });
-
-      clearDebugBtn.addEventListener("click", async () => {
-        await fetch("/api/debug/logs/clear", { method: "POST" });
-        rawDebugCache = [];
-        debugLogsBody.textContent = "Server logs cleared.";
-        showToast("Server logs cleared", "info");
-      });
+      refreshGuildsBtn.addEventListener("click", () => fetchGuildsState(true));
 
       // Init
-      paintPowerMode("normal");
-      connectLogStream();
-      fetchDashboardState();
-      state.pollTimer = setInterval(() => fetchDashboardState(false), 3000);
+      pollLogs(true);
+      fetchGuildsState();
+      setInterval(() => pollLogs(false), 1200);
+      setInterval(() => fetchGuildsState(false), 2500);
     })();
   </script>
 </body>
