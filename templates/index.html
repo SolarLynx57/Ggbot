@@ -679,7 +679,7 @@
 
     .log-row {
       display: grid;
-      grid-template-columns: 62px 58px minmax(0, 1fr);
+      grid-template-columns: 84px 56px minmax(0, 1fr);
       gap: 8px;
       padding: 4px 6px;
       border-radius: 6px;
@@ -1157,6 +1157,59 @@
       gap: 10px;
     }
 
+    .debug-modal-card {
+      width: 100%;
+      max-width: 860px;
+      max-height: 86vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: scale(0.97);
+      opacity: 0;
+      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+    }
+
+    .modal-backdrop.open .debug-modal-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .debug-modal-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .debug-modal-body {
+      flex: 1;
+      overflow-y: auto;
+      background: #070709;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.55;
+      color: #d4d4d8;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 280px;
+    }
+
+    .debug-line {
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .debug-line.stderr {
+      color: #fca5a5;
+    }
+
     /* Toast */
     .toast-region {
       position: fixed;
@@ -1211,8 +1264,8 @@
         grid-template-columns: minmax(0, 1fr);
       }
       .log-row {
-        grid-template-columns: 56px 52px minmax(0, 1fr);
-        font-size: 0.74rem;
+        grid-template-columns: 76px 50px minmax(0, 1fr);
+        font-size: 0.73rem;
       }
     }
 
@@ -1248,10 +1301,14 @@
           <span id="sse-label">Connecting…</span>
         </span>
         <span class="status-pill tabular" id="power-pill">
-          <span>Power:</span>
+          <span>Mode:</span>
           <strong id="power-pill-val" translate="no">NORMAL</strong>
         </span>
         <span class="status-pill tabular mono" id="uptime-pill">00:00:00</span>
+        <button type="button" id="open-debug-btn" class="btn btn-sm" title="View all raw Railway / server logs">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span>Debug Logs</span>
+        </button>
       </div>
     </div>
   </header>
@@ -1421,21 +1478,15 @@
 
             <div class="divider"></div>
 
-            <!-- Speed / Power Engine Mode -->
+            <!-- Stable Working Engine Info -->
             <div class="field">
               <div class="field-label-row">
-                <span>Engine Speed &amp; Power</span>
-                <span class="opt-tag" id="power-speed-badge">Garena-Safe Default</span>
-              </div>
-              <div class="seg-group" role="group" aria-label="Power speed mode">
-                <button type="button" class="seg-btn active" data-power="normal">Normal</button>
-                <button type="button" class="seg-btn" data-power="turbo">Turbo</button>
-                <button type="button" class="seg-btn" data-power="ultra">Ultra</button>
-                <button type="button" class="seg-btn" data-power="overdrive">Overdrive</button>
+                <span>Engine Mode</span>
+                <span class="opt-tag" id="power-speed-badge">Working Core (MULTI-GG)</span>
               </div>
               <div class="power-meta tabular" id="power-meta-text">
-                <span>Match interval: 0.6s · Reconnect: 0.4s</span>
-                <span>12 parallel gen threads</span>
+                <span>Normal 1-thread Guest Gen · Exact Working BR Timings</span>
+                <span>IST (India Time)</span>
               </div>
             </div>
 
@@ -1470,6 +1521,7 @@
             <button type="button" class="filter-pill" data-filter="match">Match</button>
             <button type="button" class="filter-pill" data-filter="squad">Squad</button>
             <button type="button" class="filter-pill" data-filter="error">Errors</button>
+            <button type="button" id="copy-logs-btn" class="btn btn-sm" aria-label="Copy live logs">Copy</button>
             <button type="button" id="refresh-logs-btn" class="btn btn-sm" aria-label="Refresh live logs">
               <svg id="refresh-logs-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
               <span>Refresh</span>
@@ -1493,7 +1545,7 @@
 
         <div class="log-footer">
           <span id="autoscroll-indicator">Auto-scroll: ON (scroll up anytime to inspect)</span>
-          <span id="log-count-label" class="mono tabular">0 lines</span>
+          <span id="log-count-label" class="mono tabular">0 lines · IST</span>
         </div>
       </div>
     </section>
@@ -1533,6 +1585,25 @@
         <button type="button" id="modal-cancel-btn" class="btn">Cancel</button>
         <button type="button" id="modal-confirm-btn" class="btn btn-danger-solid">OK, Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Debug / Website Server Logs Modal -->
+  <div id="debug-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="debug-modal-title" aria-hidden="true">
+    <div class="debug-modal-card">
+      <div class="debug-modal-head">
+        <div>
+          <h3 id="debug-modal-title" class="panel-title">Website &amp; Server Logs (IST)</h3>
+          <span id="debug-meta-sub" class="brand-sub">All raw stdout/stderr logs mirrored from Railway server</span>
+        </div>
+        <div class="log-toolbar">
+          <button type="button" id="copy-debug-btn" class="btn btn-sm">Copy All</button>
+          <button type="button" id="refresh-debug-btn" class="btn btn-sm">Refresh</button>
+          <button type="button" id="clear-debug-btn" class="btn btn-sm">Clear</button>
+          <button type="button" id="close-debug-btn" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+      <div id="debug-logs-body" class="debug-modal-body" tabindex="0">Loading server logs…</div>
     </div>
   </div>
 
@@ -1605,8 +1676,17 @@
       const autoScrollIndicator = $("autoscroll-indicator");
       const logCountLabel = $("log-count-label");
       const clearLogsBtn = $("clear-logs-btn");
+      const copyLogsBtn = $("copy-logs-btn");
       const refreshLogsBtn = $("refresh-logs-btn");
       const refreshLogsIcon = $("refresh-logs-icon");
+      const openDebugBtn = $("open-debug-btn");
+      const debugModal = $("debug-modal");
+      const debugLogsBody = $("debug-logs-body");
+      const debugMetaSub = $("debug-meta-sub");
+      const copyDebugBtn = $("copy-debug-btn");
+      const refreshDebugBtn = $("refresh-debug-btn");
+      const clearDebugBtn = $("clear-debug-btn");
+      const closeDebugBtn = $("close-debug-btn");
 
       const guildsContainer = $("guilds-container");
       const guildsCountBadge = $("guilds-count-badge");
@@ -1855,7 +1935,7 @@
           }
           logViewport.appendChild(frag);
         }
-        logCountLabel.textContent = `${filtered.length} lines`;
+        logCountLabel.textContent = `${filtered.length} lines · IST`;
         if (state.autoScroll) {
           scrollLogsToBottom();
         } else {
@@ -1888,7 +1968,7 @@
           while (logViewport.children.length > 500) {
             logViewport.removeChild(logViewport.firstElementChild);
           }
-          logCountLabel.textContent = `${logViewport.children.length} lines`;
+          logCountLabel.textContent = `${logViewport.children.length} lines · IST`;
 
           if (state.autoScroll) {
             scrollLogsToBottom();
@@ -2315,6 +2395,119 @@
       }
 
       refreshGuildsBtn.addEventListener("click", () => fetchDashboardState(true));
+
+      async function copyTextSafe(txt) {
+        if (!txt) return false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          ta.remove();
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      copyLogsBtn.addEventListener("click", async () => {
+        const filtered = state.logs.filter(matchesFilter);
+        if (!filtered.length) {
+          showToast("No logs to copy", "info");
+          return;
+        }
+        const text = filtered.map((x) => `[${x.time || ""} IST] [${String(x.category || "SYS").toUpperCase()}] ${x.message || ""}`).join("\n");
+        const ok = await copyTextSafe(text);
+        showToast(ok ? `Copied ${filtered.length} log line(s)` : "Copy failed", ok ? "success" : "error");
+      });
+
+      let rawDebugCache = [];
+      let debugPollTimer = null;
+
+      async function loadDebugLogs() {
+        try {
+          const r = await fetch("/api/debug/logs?limit=800", { cache: "no-store" });
+          const d = await r.json();
+          if (!d.ok) return;
+          rawDebugCache = d.logs || [];
+          debugMetaSub.textContent = `Server Time: ${d.server_time || "IST"} · ${rawDebugCache.length} line(s)`;
+          if (!rawDebugCache.length) {
+            debugLogsBody.textContent = "No server logs recorded yet.";
+            return;
+          }
+          const wasNearBottom = (debugLogsBody.scrollHeight - debugLogsBody.scrollTop - debugLogsBody.clientHeight) <= 32;
+          debugLogsBody.innerHTML = rawDebugCache.map((x) => {
+            const cls = x.stream === "stderr" ? "debug-line stderr" : "debug-line";
+            return `<div class="${cls}">${escapeHtml(x.line)}</div>`;
+          }).join("");
+          if (wasNearBottom) {
+            debugLogsBody.scrollTop = debugLogsBody.scrollHeight;
+          }
+        } catch (_) {
+          debugLogsBody.textContent = "Failed to load server logs.";
+        }
+      }
+
+      function openDebugModal() {
+        debugModal.classList.add("open");
+        debugModal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("modal-open");
+        loadDebugLogs();
+        if (debugPollTimer) clearInterval(debugPollTimer);
+        debugPollTimer = setInterval(loadDebugLogs, 2500);
+      }
+
+      function closeDebugModal() {
+        debugModal.classList.remove("open");
+        debugModal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("modal-open");
+        if (debugPollTimer) {
+          clearInterval(debugPollTimer);
+          debugPollTimer = null;
+        }
+      }
+
+      openDebugBtn.addEventListener("click", openDebugModal);
+      closeDebugBtn.addEventListener("click", closeDebugModal);
+      debugModal.addEventListener("click", (e) => {
+        if (e.target === debugModal) closeDebugModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && debugModal.classList.contains("open")) {
+          closeDebugModal();
+        }
+      });
+
+      refreshDebugBtn.addEventListener("click", async () => {
+        await loadDebugLogs();
+        showToast("Server logs refreshed", "success");
+      });
+
+      copyDebugBtn.addEventListener("click", async () => {
+        if (!rawDebugCache.length) {
+          showToast("No server logs to copy", "info");
+          return;
+        }
+        const text = rawDebugCache.map((x) => x.line).join("\n");
+        const ok = await copyTextSafe(text);
+        showToast(ok ? `Copied ${rawDebugCache.length} server log line(s)` : "Copy failed", ok ? "success" : "error");
+      });
+
+      clearDebugBtn.addEventListener("click", async () => {
+        await fetch("/api/debug/logs/clear", { method: "POST" });
+        rawDebugCache = [];
+        debugLogsBody.textContent = "Server logs cleared.";
+        showToast("Server logs cleared", "info");
+      });
 
       // Init
       paintPowerMode("normal");

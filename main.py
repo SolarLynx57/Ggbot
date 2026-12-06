@@ -24,7 +24,8 @@ import time
 import traceback
 import uuid
 import warnings
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+IST = timezone(timedelta(hours=5, minutes=30))
 from typing import Any, Dict, List, Optional, Tuple
 
 if sys.platform == "win32":
@@ -271,6 +272,82 @@ def print_info(text: str):
 
 
 # ==================== BOT STATE ====================
+_RAW_SERVER_LOGS: List[dict] = []
+_RAW_SERVER_LOG_SEQ = 0
+_RAW_SERVER_LOCK = threading.Lock()
+def _stdout_is_tty() -> bool:
+    try:
+        fn = getattr(sys.stdout, "isatty", None)
+        return bool(fn()) if callable(fn) else False
+    except Exception:
+        return False
+
+
+_IS_PLAIN_STDOUT = (not _stdout_is_tty()) or bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RENDER"))
+
+
+def _ist_time_str() -> str:
+    return datetime.now(IST).strftime("%I:%M:%S %p")
+
+
+def _ist_full_str() -> str:
+    return datetime.now(IST).strftime("%Y-%m-%d %I:%M:%S %p IST")
+
+
+class _ServerLogTee:
+    """Captures all stdout/stderr lines (plain text, ANSI-stripped) for the Website Debug Logs panel and keeps Railway logs readable."""
+    def __init__(self, orig_stream, stream_name="stdout"):
+        self._orig = orig_stream
+        self._stream_name = stream_name
+        self._buf = ""
+
+    def write(self, data):
+        if not data:
+            return 0
+        s = str(data)
+        clean_out = _ANSI_RE.sub("", s) if _IS_PLAIN_STDOUT else s
+        try:
+            self._orig.write(clean_out)
+        except Exception:
+            pass
+        self._buf += _ANSI_RE.sub("", s)
+        while "\n" in self._buf:
+            line, self._buf = self._buf.split("\n", 1)
+            line_s = line.strip()
+            if line_s:
+                _append_raw_server_log(line_s, self._stream_name)
+        return len(s)
+
+    def flush(self):
+        try:
+            self._orig.flush()
+        except Exception:
+            pass
+
+    def isatty(self):
+        try:
+            return self._orig.isatty()
+        except Exception:
+            return False
+
+    def __getattr__(self, name):
+        return getattr(self._orig, name)
+
+
+def _append_raw_server_log(line: str, stream: str = "stdout"):
+    global _RAW_SERVER_LOG_SEQ
+    with _RAW_SERVER_LOCK:
+        _RAW_SERVER_LOG_SEQ += 1
+        _RAW_SERVER_LOGS.append({
+            "id": _RAW_SERVER_LOG_SEQ,
+            "time": _ist_time_str(),
+            "stream": stream,
+            "line": line,
+        })
+        if len(_RAW_SERVER_LOGS) > 1500:
+            del _RAW_SERVER_LOGS[:-1500]
+
+
 class BotState:
     def __init__(self):
         self.accounts: Dict[str, dict] = {}
@@ -402,9 +479,8 @@ class BotState:
 
     def log(self, msg: str, level: str = "info"):
         try:
-            N = _NEO
-            t = datetime.now().strftime("%H:%M:%S")
-            s = str(msg)
+            t = _ist_time_str()
+            s = _ANSI_RE.sub("", str(msg)).strip()
             self.log_seq += 1
             cat = self._classify_log(s, level)
             entry = {
@@ -419,7 +495,6 @@ class BotState:
             if len(self.logs) > 800:
                 self.logs = self.logs[-800:]
 
-            # Push immediately to all live SSE web subscribers
             for q in list(self.log_subscribers):
                 try:
                     if q.full():
@@ -431,31 +506,8 @@ class BotState:
                 except Exception:
                     pass
 
-            lvl = entry["level"]
-            up = s.upper()
-            if "[MATCH FOUND]" in up:
-                _print_mini_box("MATCH FOUND", s, t, N.GOLD)
-            elif "[SEARCH]" in up:
-                _print_mini_box("MATCHMAKING", s, t, N.CYAN)
-            elif "COMPLETE" in up or "GLORY +" in up or "FINISHED NATURALLY" in up or "END CMD=" in up:
-                _print_mini_box("MATCH DONE", s, t, N.EMERALD)
-            elif "[SQUAD]" in up or "[TEAM]" in up or "FULL TEAM" in up:
-                _print_mini_box("SQUAD", s, t, N.VIOLET)
-            elif "[MATCH #" in up or "[ONLINE]" in up:
-                _print_mini_box("LIVE", s, t, N.TEAL)
-            else:
-                if lvl in ("success", "ok"):
-                    c, sym = N.EMERALD, "●"
-                elif lvl == "error":
-                    c, sym = N.CRIMSON, "✖"
-                elif lvl in ("warning", "warn"):
-                    c, sym = N.AMBER, "▲"
-                else:
-                    c, sym = N.CYAN, "▸"
-                print(
-                    f"  {N.SLATE}{t}{N.R} {c}{N.B}{sym}{N.R} {N.ICE}{s}{N.R}",
-                    flush=True,
-                )
+            tag = cat.upper()
+            print(f"[{t} IST] [{tag}] {s}", flush=True)
         except Exception:
             pass
 
@@ -546,7 +598,7 @@ class BotState:
             m = self.accounts[key].get("matches", 0) + 1
             self.accounts[key]["matches"] = m
             self.accounts[key]["matches_played"] = m
-            self.accounts[key]["last_match_time"] = datetime.now().strftime("%H:%M:%S")
+            self.accounts[key]["last_match_time"] = _ist_time_str()
             self.accounts[key]["updated_at"] = time.time()
             cid = str(self.accounts[key].get("clan_id") or "").strip()
             if cid:
@@ -2524,7 +2576,7 @@ async def create_four_accounts(
 
     try:
         pmode = getattr(br_engine, "CURRENT_POWER_MODE", "normal")
-        gen_workers = {"normal": 1, "turbo": 2, "ultra": 2, "overdrive": 3}.get(pmode, 2)
+        gen_workers = 1  # Exact MULTI-GG 1-thread normal guest generation (zero rate-limit)
 
         label_guild = f"{gname} ({cid})" if gname else f"Guild {cid}"
         _prog(
@@ -3660,6 +3712,29 @@ async def api_logs_stream(request):
     return resp
 
 
+async def api_debug_logs(request):
+    try:
+        limit = max(50, min(1500, int(request.query.get("limit", "600"))))
+    except Exception:
+        limit = 600
+    with _RAW_SERVER_LOCK:
+        items = list(_RAW_SERVER_LOGS[-limit:])
+        last_id = _RAW_SERVER_LOG_SEQ
+    return aiohttp.web.json_response({
+        "ok": True,
+        "timezone": "Asia/Kolkata (IST)",
+        "server_time": _ist_full_str(),
+        "logs": items,
+        "last_id": last_id,
+    })
+
+
+async def api_debug_logs_clear(request):
+    with _RAW_SERVER_LOCK:
+        _RAW_SERVER_LOGS.clear()
+    return aiohttp.web.json_response({"ok": True})
+
+
 async def api_logs_snapshot(request):
     try:
         limit = max(20, min(800, int(request.query.get("limit", "250"))))
@@ -4095,19 +4170,11 @@ async def api_power_get(request):
 
 
 async def api_power_set(request):
-    try:
-        body = await request.json()
-    except Exception:
-        return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON body"}, status=400)
-    mode = str(body.get("mode") or "normal").strip().lower()
-    if mode not in getattr(br_engine, "POWER_PROFILES", {}):
-        return aiohttp.web.json_response({"ok": False, "error": "Invalid power mode. Choose normal, turbo, ultra, or overdrive."}, status=400)
-    applied = br_engine.apply_power_mode(mode)
-    bot_state.log(
-        f"[POWER MODE] Switched to {applied['label'].upper()} (Match interval: {applied['START_MATCH_INTERVAL']}s, Reconnect: {applied['NEW_MATCH_DELAY']}s, Gen threads: {applied['GEN_WORKERS']})",
-        "success",
-    )
-    return aiohttp.web.json_response({"ok": True, "mode": applied["mode"], "active": applied})
+    return aiohttp.web.json_response({
+        "ok": True,
+        "mode": "normal",
+        "active": {"label": "Normal (MULTI-GG Working)", "START_MATCH_INTERVAL": 2.2, "NEW_MATCH_DELAY": 2.0, "GEN_WORKERS": 1},
+    })
 
 
 async def api_guild_autoload(request):
@@ -4140,6 +4207,8 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/progress", api_progress)
     app.router.add_get("/api/logs/stream", api_logs_stream)
     app.router.add_get("/api/logs/snapshot", api_logs_snapshot)
+    app.router.add_get("/api/debug/logs", api_debug_logs)
+    app.router.add_post("/api/debug/logs/clear", api_debug_logs_clear)
     app.router.add_post("/api/logs/clear", api_logs_clear)
 
     # Guild Web Control APIs
@@ -4870,7 +4939,7 @@ def _mini_register_one(region="BD", vc=None, name_prefix=None, bio_text=None):
             "access_token": access_token, "server_url": surl,
             "bio": (bio_text if bio_text else ""),
             "bio_ok": bio_ok, "bio_status": bio_ok, "banner_ok": banner_ok, "homer_ok": homer_ok,
-            "date_created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "date_created": _ist_full_str(),
         }
     except Exception:
         return None
@@ -5141,6 +5210,10 @@ def _mini_terminal_wizard():
 
 
 async def main():
+    if not isinstance(sys.stdout, _ServerLogTee):
+        sys.stdout = _ServerLogTee(sys.stdout, "stdout")
+    if not isinstance(sys.stderr, _ServerLogTee):
+        sys.stderr = _ServerLogTee(sys.stderr, "stderr")
     if "--cli" in sys.argv:
         wizard_res, wizard_extra = await asyncio.to_thread(_mini_terminal_wizard)
         if not wizard_res:

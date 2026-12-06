@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 import auto_deps  # Auto-install & bypass missing modules
 """
-PRIMEXFF BR RANK GLORY — Non-Active & Fast Guest Account Generator
-Integrated from Guest Generator reference for PRIMEXFF Web System.
-Default: 4 accounts, PRIMEXFF prefix, Non-Active mode.
+ELITEX BR RANK GLORY — Non-Active & Fast Guest Account Generator
+Integrated from Guest Generator reference for ELITEX Web System.
+Default: 4 accounts, ELITEX prefix, Non-Active mode.
 """
 
 import hmac
@@ -20,7 +20,6 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, Optional, List, Any, Tuple
 from urllib.parse import quote
-from requests.adapters import HTTPAdapter
 
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
@@ -30,7 +29,13 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ==================== CONFIG ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
+_GG_DATA_DIR = os.environ.get("DATA_DIR", "").strip() or (CURRENT_DIR if os.access(CURRENT_DIR, os.W_OK) else "/tmp/elitex_data")
+try:
+    os.makedirs(_GG_DATA_DIR, exist_ok=True)
+except OSError:
+    _GG_DATA_DIR = "/tmp/elitex_data"
+    os.makedirs(_GG_DATA_DIR, exist_ok=True)
+ACCOUNTS_FILE = os.path.join(_GG_DATA_DIR, "accounts.json")
 
 
 class Config:
@@ -62,9 +67,9 @@ class Config:
         "SAC": "es", "LK": "en", "VN": "vi", "BR": "pt", "NA": "en"
     }
 
-    BRAND = "PRIME"
-    PASSWORD_PREFIX = "PRIMEXFF"
-    NICK_PREFIX = "PRIMEXFF"
+    BRAND = "ELITEX"
+    PASSWORD_PREFIX = "ELITEX"
+    NICK_PREFIX = "ELITEX"
 
 
 # Regional IP pools for authentic MajorLogin registration
@@ -215,7 +220,7 @@ def create_proto(fields: Dict[Any, Any]) -> bytes:
     return bytes(buf)
 
 _FIELD_102_BYTES = create_proto({8: 3602980918476556118})
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
+DEVICES_FILE = os.path.join(_GG_DATA_DIR, "devices.json")
 
 def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: Optional[Tuple[str, str, str, str]] = None) -> None:
     model, sys_sw, gpu_r, gpu_v = dev_tuple or random.choice(DEVICES)
@@ -244,51 +249,11 @@ def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: 
         pass
 
 
-GUEST_NAME_MAX_LEN = 8
-GUEST_BIO_MAX_LEN = 50
-
-
-def build_guest_name_candidates(
-    prefix: str = "SRK",
-    custom_name: Optional[str] = None,
-    slot_index: int = 0,
-    total_slots: int = 1,
-) -> List[str]:
-    """Build collision-safe guest nicknames strictly <= 8 characters."""
+def generate_random_name(prefix: str = "ELITEX") -> str:
+    clean_pfx = (prefix or "ELITEX").strip().rstrip("_")
     chars = string.ascii_uppercase + string.digits
-    raw = (custom_name or "").strip()
-    if raw:
-        base = raw[:GUEST_NAME_MAX_LEN]
-        cands: List[str] = []
-        if slot_index == 0 or total_slots <= 1:
-            cands.append(base)
-        num_s = str(slot_index + 1)
-        if len(base) + len(num_s) <= GUEST_NAME_MAX_LEN:
-            numbered = f"{base}{num_s}"
-        else:
-            numbered = f"{base[:max(1, GUEST_NAME_MAX_LEN - len(num_s))]}{num_s}"
-        if numbered not in cands:
-            cands.append(numbered[:GUEST_NAME_MAX_LEN])
-        for _ in range(5):
-            suf_len = 2 if len(base) >= 6 else min(3, GUEST_NAME_MAX_LEN - len(base))
-            suf_len = max(2, suf_len)
-            suf = "".join(random.choices(chars, k=suf_len))
-            head = base[:max(1, GUEST_NAME_MAX_LEN - len(suf))]
-            cand = f"{head}{suf}"[:GUEST_NAME_MAX_LEN]
-            if cand not in cands:
-                cands.append(cand)
-        return cands
-
-    clean_pfx = (prefix or "SRK").strip().rstrip("_")[:4] or "SRK"
-    suf_len = max(2, GUEST_NAME_MAX_LEN - len(clean_pfx))
-    return [
-        f"{clean_pfx}{''.join(random.choices(chars, k=suf_len))}"[:GUEST_NAME_MAX_LEN]
-        for _ in range(5)
-    ]
-
-
-def generate_random_name(prefix: str = "SRK", custom_name: Optional[str] = None) -> str:
-    return build_guest_name_candidates(prefix=prefix, custom_name=custom_name)[0]
+    suffix = "".join(random.choices(chars, k=5))
+    return f"{clean_pfx}_{suffix}"
 
 
 def generate_password() -> str:
@@ -435,14 +400,7 @@ def build_login_and_data_payloads(
 
 class GarenaClient:
     def __init__(self, session: Optional[requests.Session] = None):
-        if session is not None:
-            self.session = session
-        else:
-            s = requests.Session()
-            adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
-            s.mount("https://", adapter)
-            s.mount("http://", adapter)
-            self.session = s
+        self.session = session or requests.Session()
 
     def register_account(self, password: str, gop_url: str, app_version: str, retries: int = 3) -> Optional[int]:
         url = Config.URL_GUEST_REGISTER
@@ -669,34 +627,6 @@ class GarenaClient:
         except Exception:
             return None
 
-    def update_bio(self, jwt_token: str, server_url: str, release_version: str, bio_text: str) -> bool:
-        """Apply optional guest bio (strict max 50 chars) via UpdateSocialBasicInfo."""
-        clean_bio = (bio_text or "").strip()[:GUEST_BIO_MAX_LEN]
-        if not clean_bio or not jwt_token or not server_url:
-            return False
-        surl = server_url.rstrip("/")
-        if not surl.startswith(("http://", "https://")):
-            surl = "https://" + surl
-        proto = create_proto({2: 17, 8: clean_bio, 9: 1})
-        cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
-        payload = cipher.encrypt(pad(proto, AES.block_size))
-        hdrs = {
-            "User-Agent": f"UnityPlayer/{Config.UNITY_VERSION} (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-            "Accept": "*/*",
-            "Accept-Encoding": "deflate, gzip",
-            "Authorization": f"Bearer {jwt_token}",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "ReleaseVersion": str(release_version),
-            "X-Unity-Version": Config.UNITY_VERSION,
-            "X-GA": "v1 1",
-            "X-GA-SV": str(int(time.time())),
-        }
-        try:
-            r = self.session.post(f"{surl}/UpdateSocialBasicInfo", headers=hdrs, data=payload, verify=False, timeout=8)
-            return r.status_code == 200
-        except Exception:
-            return False
-
 
 def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = None):
     filename = output_filename or Config.ACCOUNTS_FILE
@@ -726,16 +656,11 @@ class AccountGenerator:
     def create_one(
         cls,
         region: str = "BD",
-        prefix: str = "SRK",
+        prefix: str = "ELITEX",
         session: Optional[requests.Session] = None,
         custom_password: Optional[str] = None,
         output_filename: Optional[str] = None,
         active_mode: bool = True,
-        custom_name: Optional[str] = None,
-        bio_text: Optional[str] = None,
-        slot_index: int = 0,
-        total_slots: int = 1,
-        version_cfg: Optional[Tuple[str, str, str, str, str]] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Creates one Free Fire Guest account.
@@ -755,7 +680,7 @@ class AccountGenerator:
                 return v.get("data")
             return None
 
-        release_v, game_version, login_url, gop_url, app_version = version_cfg or fetch_version_config(region, api.session)
+        release_v, game_version, login_url, gop_url, app_version = fetch_version_config(region, api.session)
         lang = Config.REGION_LANG.get(region.upper(), "en")
 
         for _attempt in range(3):
@@ -792,19 +717,8 @@ class AccountGenerator:
                     access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
                 )
 
-                candidates = build_guest_name_candidates(
-                    prefix=prefix,
-                    custom_name=custom_name,
-                    slot_index=slot_index,
-                    total_slots=total_slots,
-                )
-                nick = candidates[0]
-                mreg_ok = False
-                for cand in candidates:
-                    if api.major_register(release_v, access_token, open_id, cand, game_version, login_url, lang):
-                        nick = cand
-                        mreg_ok = True
-                        break
+                nick = generate_random_name(prefix)
+                mreg_ok = api.major_register(release_v, access_token, open_id, nick, game_version, login_url, lang)
                 if not mreg_ok:
                     continue
 
@@ -917,15 +831,6 @@ class AccountGenerator:
                     except Exception:
                         pass
 
-                    # Optional Custom Guest Bio (max 50 chars)
-                    applied_bio = (bio_text or "").strip()[:GUEST_BIO_MAX_LEN] or None
-                    bio_ok = False
-                    if applied_bio:
-                        try:
-                            bio_ok = api.update_bio(jwt_token, server_url_raw, release_v, applied_bio)
-                        except Exception:
-                            bio_ok = False
-
                     record = {
                         "uid": str(uid),
                         "password": password,
@@ -947,8 +852,8 @@ class AccountGenerator:
                         "password_source": "custom" if custom_password else "generated",
                         "level": level,
                         "exp": exp,
-                        "bio": applied_bio,
-                        "bio_status": bio_ok,
+                        "bio": None,
+                        "bio_status": False,
                     }
                 else:
                     record = {
@@ -989,83 +894,47 @@ class AccountGenerator:
         cls,
         count: int = 4,
         region: str = "BD",
-        prefix: str = "SRK",
+        prefix: str = "ELITEX",
         active_mode: bool = True,
         callback=None,
-        custom_name: Optional[str] = None,
-        bio_text: Optional[str] = None,
-        max_workers: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
         """
-        High-speed parallel guest generator using ThreadPoolExecutor + shared version config.
-        Supports optional custom guest name (<= 8 chars) and custom bio (<= 50 chars).
+        Generate multiple accounts (Default: 4 accounts, ELITEX prefix, Active mode).
         """
-        count = max(1, int(count))
-        workers = max(1, min(count, max_workers or min(12, count)))
         results: List[Dict[str, Any]] = []
-        done_count = 0
-
         if callback:
             mode_label = "Active" if active_mode else "Non-Active"
-            callback(f"[TURBO GEN] Parallel {mode_label} generation: {count} bots ({workers} threads, Region: {region})")
+            callback(f"🚀 Initializing ELITEX {mode_label} Guest Generation ({count} accounts, Region: {region})...")
 
-        vcfg = fetch_version_config(region)
-
-        def _make_slot(slot_idx: int) -> Optional[Dict[str, Any]]:
-            acc = cls.create_one(
-                region=region,
-                prefix=prefix,
-                active_mode=active_mode,
-                custom_name=custom_name,
-                bio_text=bio_text,
-                slot_index=slot_idx,
-                total_slots=count,
-                version_cfg=vcfg,
-            )
-            if not acc:
-                acc = cls.create_one(
-                    region=region,
-                    prefix=prefix,
-                    active_mode=active_mode,
-                    custom_name=custom_name,
-                    bio_text=bio_text,
-                    slot_index=slot_idx,
-                    total_slots=count,
-                    version_cfg=vcfg,
-                )
-            return acc
-
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_make_slot, i): i for i in range(count)}
-            for fut in as_completed(futures):
-                slot_idx = futures[fut]
-                try:
-                    acc = fut.result()
-                except Exception:
-                    acc = None
-                if acc:
-                    done_count += 1
-                    results.append(acc)
+        for idx in range(1, count + 1):
+            if callback:
+                callback(f"⌛ [Account {idx}/{count}] Generating guest credentials ({prefix}_)...")
+            acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
+            if acc:
+                results.append(acc)
+                if callback:
+                    callback(f"✅ [Account {idx}/{count}] Created: {acc.get('name')} | UID: {acc.get('uid')} | Status: {acc.get('status')}")
+            else:
+                if callback:
+                    callback(f"⚠️ [Account {idx}/{count}] Generation failed, retrying...")
+                retry_acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
+                if retry_acc:
+                    results.append(retry_acc)
                     if callback:
-                        bio_note = " | Bio OK" if acc.get("bio_status") else ""
-                        callback(
-                            f"[GEN {done_count}/{count}] Ready: {acc.get('name')} (UID: {acc.get('uid')}){bio_note}"
-                        )
-                else:
-                    if callback:
-                        callback(f"[GEN] Slot #{slot_idx + 1} failed after retry")
+                        callback(f"✅ [Account {idx}/{count}] Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}")
 
         if callback:
-            callback(f"[GEN COMPLETE] Generated {len(results)}/{count} guest bots in parallel.")
+            callback(f"🎉 Generated {len(results)}/{count} ELITEX accounts successfully.")
         return results
+
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  PRIMEXFF BR RANK GLORY — GUEST ACCOUNT GENERATOR")
+    print("  ELITEX BR RANK GLORY — GUEST ACCOUNT GENERATOR")
     print("=" * 60)
     def _print_cb(msg):
         print(f"[*] {msg}")
-    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="PRIMEXFF", callback=_print_cb)
+    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="ELITEX", callback=_print_cb)
     print(f"\nCompleted! Generated {len(res)} accounts.")
     for r in res:
         print(f"UID: {r['uid']} | Password: {r['password']} | Name: {r['name']}")

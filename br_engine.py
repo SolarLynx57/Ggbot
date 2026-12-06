@@ -181,95 +181,6 @@ _accept_friend_request = True
 DEBUG_TEAM_PACKETS      = False      #  debug kam
 
 # =========================== ANTI-BAN ===========================
-# Garena-Safe Power Modes: Default ("balanced") uses exact proven MULTI-GG timings so TCP never gets Errno 104 reset.
-POWER_PROFILES = {
-    "normal": {
-        "label": "Normal (Safe)",
-        "START_MATCH_INTERVAL": 2.2,
-        "NEW_MATCH_DELAY": 2.0,
-        "NON_MATCH_RECONNECT_DELAY": 1.5,
-        "TEAM_CREATE_WAIT": 0.8,
-        "TEAM_INVITE_CYCLE_WAIT": 0.8,
-        "TEAM_READY_DELAY": 0.6,
-        "TEAM_FINAL_WAIT": 0.6,
-        "TEAM_MEMBER_START_DELAY": 0.8,
-        "BYPASS_TIMING_JITTER": True,
-        "RECONNECT_SLEEP": 3.0,
-        "GEN_WORKERS": 1,
-    },
-    "turbo": {
-        "label": "Turbo",
-        "START_MATCH_INTERVAL": 1.8,
-        "NEW_MATCH_DELAY": 1.6,
-        "NON_MATCH_RECONNECT_DELAY": 1.2,
-        "TEAM_CREATE_WAIT": 0.7,
-        "TEAM_INVITE_CYCLE_WAIT": 0.7,
-        "TEAM_READY_DELAY": 0.55,
-        "TEAM_FINAL_WAIT": 0.55,
-        "TEAM_MEMBER_START_DELAY": 0.7,
-        "BYPASS_TIMING_JITTER": True,
-        "RECONNECT_SLEEP": 2.5,
-        "GEN_WORKERS": 2,
-    },
-    "ultra": {
-        "label": "Ultra",
-        "START_MATCH_INTERVAL": 1.5,
-        "NEW_MATCH_DELAY": 1.3,
-        "NON_MATCH_RECONNECT_DELAY": 1.0,
-        "TEAM_CREATE_WAIT": 0.6,
-        "TEAM_INVITE_CYCLE_WAIT": 0.6,
-        "TEAM_READY_DELAY": 0.5,
-        "TEAM_FINAL_WAIT": 0.5,
-        "TEAM_MEMBER_START_DELAY": 0.6,
-        "BYPASS_TIMING_JITTER": True,
-        "RECONNECT_SLEEP": 2.0,
-        "GEN_WORKERS": 2,
-    },
-    "overdrive": {
-        "label": "Overdrive",
-        "START_MATCH_INTERVAL": 1.2,
-        "NEW_MATCH_DELAY": 1.0,
-        "NON_MATCH_RECONNECT_DELAY": 0.9,
-        "TEAM_CREATE_WAIT": 0.55,
-        "TEAM_INVITE_CYCLE_WAIT": 0.55,
-        "TEAM_READY_DELAY": 0.45,
-        "TEAM_FINAL_WAIT": 0.45,
-        "TEAM_MEMBER_START_DELAY": 0.55,
-        "BYPASS_TIMING_JITTER": True,
-        "RECONNECT_SLEEP": 1.8,
-        "GEN_WORKERS": 3,
-    },
-}
-CURRENT_POWER_MODE = "normal"
-RECONNECT_SLEEP = 3.0
-
-
-def apply_power_mode(mode: str) -> dict:
-    global CURRENT_POWER_MODE, START_MATCH_INTERVAL, NEW_MATCH_DELAY
-    global NON_MATCH_RECONNECT_DELAY, TEAM_CREATE_WAIT, TEAM_INVITE_CYCLE_WAIT
-    global TEAM_READY_DELAY, TEAM_FINAL_WAIT, TEAM_MEMBER_START_DELAY
-    global BYPASS_TIMING_JITTER, RECONNECT_SLEEP
-    key = str(mode or "normal").strip().lower()
-    if key not in POWER_PROFILES:
-        key = "normal"
-    cfg = POWER_PROFILES[key]
-    CURRENT_POWER_MODE = key
-    START_MATCH_INTERVAL = cfg["START_MATCH_INTERVAL"]
-    NEW_MATCH_DELAY = cfg["NEW_MATCH_DELAY"]
-    NON_MATCH_RECONNECT_DELAY = cfg["NON_MATCH_RECONNECT_DELAY"]
-    TEAM_CREATE_WAIT = cfg["TEAM_CREATE_WAIT"]
-    TEAM_INVITE_CYCLE_WAIT = cfg["TEAM_INVITE_CYCLE_WAIT"]
-    TEAM_READY_DELAY = cfg["TEAM_READY_DELAY"]
-    TEAM_FINAL_WAIT = cfg["TEAM_FINAL_WAIT"]
-    TEAM_MEMBER_START_DELAY = cfg["TEAM_MEMBER_START_DELAY"]
-    BYPASS_TIMING_JITTER = cfg["BYPASS_TIMING_JITTER"]
-    RECONNECT_SLEEP = cfg["RECONNECT_SLEEP"]
-    return {"mode": key, **cfg}
-
-
-apply_power_mode("normal")
-
-
 def bypass_jitter(base, spread=0.35):
     if not (SAFE_PLAY_MODE and BYPASS_TIMING_JITTER): return base
     return max(0.05, base + random.uniform(-spread, spread))
@@ -4111,8 +4022,6 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 is_clean_restart = ("restart" in err_s.lower() or "search timeout" in err_s.lower())
                 if not is_clean_restart:
                     print_warning(f"🔌 [RECONNECT] {uid_str}: {err_s}")
-                    try: bot_state.update_status(uid_str, "RECONNECTING", len([m for m in play_matches if not m.done()]))
-                    except Exception: pass
                 play_matches[:] = [m for m in play_matches if not m.done()]
                 if writer:
                     try: writer.close(); await writer.wait_closed()
@@ -4425,7 +4334,7 @@ async def run_account_worker(ad, label, group_id=None, clan_override=None):
                 except Exception:
                     _done = set()
             if _auid in _done:
-                print_info(f"[CLAN] {_auid} already in guild {target_clan} (saved) - skip")
+                print_info(f"[CLAN] {_auid} already in clan (saved) - skip")
             else:
                 _okj = False
                 for _ct in range(2):
@@ -4552,8 +4461,8 @@ async def account_loop_guest(uid, password, region_override=None, clan_override=
                     clan_id=_target_clan or "",
                 )
             await run_account_worker(ad, uid, group_id=group_id, clan_override=_target_clan)
-            print_warning(f"Session end {uid}, reconnect {RECONNECT_SLEEP}s")
-            await asyncio.sleep(RECONNECT_SLEEP)
+            print_warning(f"Session end {uid}, reconnect 3s")
+            await asyncio.sleep(3)
         except asyncio.CancelledError:
             print_warning(f"Worker {uid} stopped")
             try: bot_state.update_status(str(uid), "OFFLINE")
