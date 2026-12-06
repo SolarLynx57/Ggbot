@@ -67,18 +67,35 @@ from guest_generator import AccountGenerator, build_login_and_data_payloads
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 WEB_PORT = int(os.environ.get("PORT", os.environ.get("WEB_PORT", "20000")))
-GUILD_META_FILE = os.path.join(CURRENT_DIR, "guild_meta.json")
+
+def _resolve_writable_dir(default_dir: str) -> str:
+    env_dir = os.environ.get("DATA_DIR", "").strip()
+    candidates = [c for c in (env_dir, default_dir, "/tmp/srk_guild_data") if c]
+    for cand in candidates:
+        try:
+            os.makedirs(cand, exist_ok=True)
+            probe = os.path.join(cand, ".write_test")
+            with open(probe, "w", encoding="utf-8") as pf:
+                pf.write("ok")
+            os.remove(probe)
+            return cand
+        except Exception:
+            continue
+    return default_dir
+
+DATA_DIR = _resolve_writable_dir(CURRENT_DIR)
+GUILD_META_FILE = os.path.join(DATA_DIR, "guild_meta.json")
 RELEASE_VERSION = "OB55"
 
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
-TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, "token_cache.json")
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
-GLORY_FILE = os.path.join(CURRENT_DIR, "glory.json")
-CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
-USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
-COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
-NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
-TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
+ACCOUNTS_FILE = os.path.join(DATA_DIR, "accounts.json")
+TOKEN_CACHE_FILE = os.path.join(DATA_DIR, "token_cache.json")
+DEVICES_FILE = os.path.join(DATA_DIR, "devices.json")
+GLORY_FILE = os.path.join(DATA_DIR, "glory.json")
+CLAN_HISTORY_FILE = os.path.join(DATA_DIR, "clan_history.json")
+USERS_FILE = os.path.join(DATA_DIR, "users.json")
+COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
+NOTICES_FILE = os.path.join(DATA_DIR, "notices.json")
+TEAMS_DIR = os.path.join(DATA_DIR, "teams")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
 
@@ -2354,6 +2371,100 @@ async def account_loop_guest(uid: str, password: str, region_override: Optional[
 
 
 # ==================== FOUR-ACCOUNT SQUAD CREATION ====================
+def _generate_verified_accounts_sync(
+    region: str,
+    count: int,
+    name_prefix: Optional[str] = None,
+    bio_text: Optional[str] = None,
+    workers: int = 2,
+    progress_cb=None,
+) -> Tuple[List[dict], Tuple]:
+    """
+    Battle-tested Garena guest generator using _mini_check_version + _mini_register_one
+    with rate-limit cooldown protection and automatic retry.
+    """
+    reg = str(region or "BD").upper()
+    if progress_cb:
+        progress_cb(f"[VERSION] Checking live game version for {reg}...")
+    vc = _mini_check_version(reg)
+    rel_ver, remote_v, _, _, _ = vc
+    if progress_cb:
+        progress_cb(f"[VERSION] Locked {rel_ver} / Client {remote_v} ({reg})")
+
+    accounts: List[dict] = []
+    lock = threading.Lock()
+    stop = threading.Event()
+    ctl = {"fails": 0, "rl_rounds": 0, "cooldown_until": 0.0}
+    max_fails = max(20, count * 4)
+    num_threads = max(1, min(3, int(workers or 2), count))
+
+    if progress_cb:
+        progress_cb(f"[GEN] Creating {count} verified {reg} guest account(s) ({num_threads} smart worker(s))...")
+
+    def _slot_worker():
+        while not stop.is_set():
+            with lock:
+                if len(accounts) >= count:
+                    stop.set()
+                    return
+                wait_sec = ctl["cooldown_until"] - time.time()
+            if wait_sec > 0:
+                time.sleep(min(wait_sec, 1.0))
+                continue
+
+            res = _mini_register_one(
+                region=reg,
+                vc=vc,
+                name_prefix=name_prefix,
+                bio_text=bio_text,
+            )
+            if isinstance(res, dict):
+                with lock:
+                    ctl["fails"] = 0
+                    ctl["rl_rounds"] = 0
+                    if len(accounts) >= count:
+                        stop.set()
+                        return
+                    accounts.append(res)
+                    n = len(accounts)
+                if progress_cb:
+                    b_s = "BIO:OK" if res.get("bio_ok") else "BIO:SKIP"
+                    bn_s = "BAN:OK" if res.get("banner_ok") else "BAN:NO"
+                    hm_s = "HMR:OK" if res.get("homer_ok") else "HMR:NO"
+                    progress_cb(f"[GEN {n}/{count}] Ready: {res['name']} (UID: {res['uid']}) | {b_s} {bn_s} {hm_s}")
+            elif res == "RATE_LIMIT":
+                with lock:
+                    now = time.time()
+                    if now >= ctl["cooldown_until"]:
+                        ctl["rl_rounds"] += 1
+                        if ctl["rl_rounds"] > 4:
+                            stop.set()
+                            if progress_cb:
+                                progress_cb("[GEN] Rate limit persisted after 4 cooldown rounds — stopping retries.")
+                            return
+                        cd = min(12 * ctl["rl_rounds"], 40)
+                        ctl["cooldown_until"] = now + cd
+                        if progress_cb:
+                            progress_cb(f"[GEN] Garena 429 rate limit — cooling down {cd}s (round {ctl['rl_rounds']}/4)...")
+                time.sleep(1.0)
+            else:
+                with lock:
+                    ctl["fails"] += 1
+                    f_now = ctl["fails"]
+                    if f_now >= max_fails:
+                        stop.set()
+                        return
+                time.sleep(0.35)
+
+    threads = [threading.Thread(target=_slot_worker, daemon=True) for _ in range(num_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    return accounts[:count], vc
+
+
 async def create_four_accounts(
     region: str,
     clan_id: str,
@@ -2393,14 +2504,14 @@ async def create_four_accounts(
         "guest_name": cname or "",
         "guest_bio": cbio or "",
         "started_at": time.time(),
-        "stage_text": f"Connecting to {reg} guest service...",
+        "stage_text": f"Checking {reg} live game version...",
     }
 
     def _prog(s: str):
         bot_state.create_progress.append(s)
         bot_state.create_meta["stage_text"] = str(s)
         low = str(s).lower()
-        if any(k in low for k in ("generated", "ready:", "account ", "saving", "token")):
+        if any(k in low for k in ("ready:", "account ", "saving", "token", "joined")):
             bot_state.create_meta["step"] = max(2, bot_state.create_meta.get("step", 2))
         m = re.search(r"(\d+)\s*/\s*(\d+)", str(s))
         if m:
@@ -2413,42 +2524,72 @@ async def create_four_accounts(
 
     try:
         pmode = getattr(br_engine, "CURRENT_POWER_MODE", "ultra")
-        p_cfg = getattr(br_engine, "POWER_PROFILES", {}).get(pmode, {})
-        max_workers = int(p_cfg.get("GEN_WORKERS", 8))
+        gen_workers = {"normal": 1, "turbo": 2, "ultra": 2, "overdrive": 3}.get(pmode, 2)
 
         label_guild = f"{gname} ({cid})" if gname else f"Guild {cid}"
         _prog(
-            f"[TURBO GEN] Launching {count} bots for {label_guild} | Region: {reg} | Power: {pmode.upper()}"
+            f"[LAUNCH] Preparing {count} verified bots for {label_guild} | Region: {reg} | Power: {pmode.upper()}"
         )
         bot_state.create_meta["step"] = 2
-        bot_state.create_meta["stage_text"] = f"Generating guest bots · 0/{count}"
+        bot_state.create_meta["stage_text"] = f"Creating verified guests · 0/{count}"
         loop = asyncio.get_running_loop()
 
-        accounts = await loop.run_in_executor(
+        accounts, vc = await loop.run_in_executor(
             None,
-            lambda: AccountGenerator.generate_batch(
-                count=count,
+            lambda: _generate_verified_accounts_sync(
                 region=reg,
-                prefix=(password_prefix or "SRK")[:4],
-                active_mode=True,
-                callback=_prog,
-                custom_name=cname,
+                count=count,
+                name_prefix=cname,
                 bio_text=cbio,
-                max_workers=max_workers,
+                workers=gen_workers,
+                progress_cb=_prog,
             ),
         )
 
         if not accounts:
-            _prog("Account generation failed. Please verify region/network and try again.")
+            bot_state.log("Account generation failed. Garena may be rate-limiting this server IP — try switching region or waiting 30s.", "error")
             bot_state.create_meta["active"] = False
             return []
 
         bot_state.create_meta["done"] = len(accounts)
         bot_state.create_meta["step"] = 3
-        bot_state.create_meta["stage_text"] = f"Forming squads for {label_guild}..."
+        bot_state.create_meta["stage_text"] = f"Auto-joining Guild {cid}..."
 
-        # Partition generated accounts into 4-bot BR squads for max glory throughput
-        stagger = 0.04 if pmode in ("ultra", "overdrive") else 0.12
+        # Parallel guild auto-join using verified _mini_join_sync (same as working MULTI-GG)
+        failed_join_uids = set()
+        if cid:
+            _prog(f"[GUILD JOIN] Joining {len(accounts)} bot(s) to {label_guild}...")
+            def _do_parallel_joins():
+                joined_ok = 0
+                failed = set()
+                with ThreadPoolExecutor(max_workers=min(len(accounts), 10)) as ex:
+                    futs = {ex.submit(_mini_join_sync, a["uid"], a["password"], cid, reg): a for a in accounts}
+                    for fut in as_completed(futs):
+                        a = futs[fut]
+                        try:
+                            ok_j, nick_j = fut.result()
+                        except Exception:
+                            ok_j, nick_j = False, a.get("name", a["uid"])
+                        if ok_j:
+                            joined_ok += 1
+                            _prog(f"[GUILD JOIN] Joined {nick_j} (UID: {a['uid']}) -> {label_guild}")
+                        else:
+                            failed.add(str(a["uid"]))
+                return joined_ok, failed
+
+            joined_cnt, failed_join_uids = await loop.run_in_executor(None, _do_parallel_joins)
+            _prog(f"[GUILD JOIN] Completed {joined_cnt}/{len(accounts)} direct joins (remaining will auto-retry in worker).")
+            for a in accounts:
+                a["clan_id"] = cid
+
+        # Persist into accounts.json cleanly
+        try:
+            _mini_save_json_only(accounts)
+        except Exception:
+            pass
+
+        # Partition into 4-bot BR squads for max glory throughput
+        stagger = 0.08 if pmode in ("ultra", "overdrive") else 0.2
         squad_chunks = [accounts[i:i + 4] for i in range(0, len(accounts), 4)]
         launched_total = 0
 
@@ -2461,8 +2602,8 @@ async def create_four_accounts(
                     "account_id": str(a.get("account_id", "")),
                     "nickname": str(a.get("name", "")),
                     "bio": str(a.get("bio") or cbio or ""),
-                    "bio_status": bool(a.get("bio_status", False)),
-                    "jwt_token": str(a.get("jwt_token") or a.get("token") or ""),
+                    "bio_status": bool(a.get("bio_ok", False)),
+                    "jwt_token": str(a.get("jwt_token") or ""),
                     "server_url": str(a.get("server_url") or ""),
                     "functional_addrs": str(a.get("functional_addrs") or ""),
                     "informational_addrs": str(a.get("informational_addrs") or ""),
@@ -2485,69 +2626,16 @@ async def create_four_accounts(
 
             for a in chunk:
                 uid_s = str(a["uid"])
-                tok_val = a.get("jwt_token") or a.get("token")
-                if not tok_val:
-                    continue
-                ak_val = a.get("aes_ak")
-                if isinstance(ak_val, str) and ak_val:
-                    try:
-                        ak_val = bytes.fromhex(ak_val)
-                    except Exception:
-                        ak_val = AES_KEY
-                elif not isinstance(ak_val, (bytes, bytearray)):
-                    ak_val = AES_KEY
-
-                iv_val = a.get("iv_i")
-                if isinstance(iv_val, str) and iv_val:
-                    try:
-                        iv_val = bytes.fromhex(iv_val)
-                    except Exception:
-                        iv_val = AES_IV
-                elif not isinstance(iv_val, (bytes, bytearray)):
-                    iv_val = AES_IV
-
-                st_val = int(a.get("server_time") or time.time())
-                entry = {
-                    "uid": uid_s,
-                    "password": str(a["password"]),
-                    "account_id": str(a.get("account_id") or uid_s),
-                    "nickname": str(a.get("name") or a.get("nickname") or f"SRK{uid_s[-4:]}"),
-                    "region": reg,
-                    "level": int(a.get("level", 2) or 2),
-                    "exp": int(a.get("exp", 48) or 48),
-                    "likes": 0,
-                    "token": tok_val,
-                    "server_url": a.get("server_url") or "https://clientbp.ppmainecoonghj.com",
-                    "functional_addrs": a.get("functional_addrs") or "202.81.106.94:39699",
-                    "informational_addrs": a.get("informational_addrs") or "202.81.106.13:39801",
-                    "access_token": a.get("access_token"),
-                    "auth_type": "guest",
-                    "auth_uid": uid_s,
-                    "auth_password": str(a["password"]),
-                    "release_version": RELEASE_VERSION,
-                    "client_version": "1.132.21",
-                    "aes_ak": ak_val,
-                    "iv_i": iv_val,
-                    "server_time": st_val,
-                }
-                _existing_c = br_engine.cache_get(uid_s) or cache_get(uid_s)
-                if not entry.get("access_token") and isinstance(_existing_c, dict) and _existing_c.get("access_token"):
-                    entry["access_token"] = _existing_c["access_token"]
-                if entry.get("access_token"):
-                    cache_set(uid_s, entry)
-                    br_engine.cache_set(uid_s, entry)
-
-            for a in chunk:
-                uid_s = str(a["uid"])
                 acc_id_s = str(a.get("account_id") or uid_s)
+                fallback_clan = cid if uid_s in failed_join_uids else None
                 bot_state.register_account(
                     uid=acc_id_s,
-                    nickname=str(a.get("name") or a.get("nickname") or f"SRK{uid_s[-4:]}"),
+                    nickname=str(a.get("name") or f"SRK{uid_s[-4:]}"),
                     region=reg,
                     level=int(a.get("level", 2) or 2),
                     exp=int(a.get("exp", 48) or 48),
                     likes=0,
-                    token=a.get("jwt_token") or a.get("token"),
+                    token=a.get("jwt_token"),
                     auth_uid=uid_s,
                     group_id=gid,
                     clan_id=cid,
@@ -2558,7 +2646,7 @@ async def create_four_accounts(
                         uid_s,
                         a["password"],
                         region_override=reg,
-                        clan_override=cid,
+                        clan_override=fallback_clan,
                         group_id=gid,
                     )
                 )
@@ -2567,7 +2655,7 @@ async def create_four_accounts(
                 _prog(f"[WORKER {launched_total}/{len(accounts)}] Active: {a.get('name')} (UID: {uid_s}) -> {gid}")
                 await asyncio.sleep(stagger)
 
-        # Trigger live clan info fetch in background
+        # Fetch live clan info in background
         try:
             asyncio.create_task(fetch_clan_info_live(cid, region=reg, force=True))
         except Exception:
@@ -2578,7 +2666,7 @@ async def create_four_accounts(
         return accounts
 
     except Exception as e:
-        _prog(f"[ERROR] Squad creation failed: {e}")
+        bot_state.log(f"[ERROR] Squad creation failed: {e}", "error")
         return []
     finally:
         bot_state.creating = False
@@ -4045,6 +4133,7 @@ def create_web_app() -> aiohttp.web.Application:
         app.router.add_static("/assets/", ASSETS_DIR, name="assets")
 
     # REST & Streaming APIs
+    app.router.add_get("/health", api_ping)
     app.router.add_get("/api/ping", api_ping)
     app.router.add_get("/api/stats", api_stats)
     app.router.add_get("/api/state", api_state)
@@ -4345,9 +4434,13 @@ _MINI_FIELD_22 = bytes.fromhex(
 )
 
 
-def _mini_make_name():
-    d = "".join(random.choice(string.digits) for _ in range(6))
-    return "PRIME" + d[:6]
+def _mini_make_name(prefix=None):
+    raw = str(prefix or "").strip()
+    clean = "".join(ch for ch in raw if ch.isalnum() or ch == "_")[:8]
+    pfx = clean if clean else "SRKING"
+    num_digits = max(4, min(6, 12 - len(pfx)))
+    d = "".join(random.choice(string.digits) for _ in range(num_digits))
+    return (pfx + d)[:12]
 
 
 def _mini_gen_password():
@@ -4621,7 +4714,7 @@ def _mini_auto_bio(session, jwt, surl, rel_ver, bio_text=_MINI_AUTO_BIO):
         return False
 
 
-def _mini_register_one(region="BD", vc=None):
+def _mini_register_one(region="BD", vc=None, name_prefix=None, bio_text=None):
     reg = str(region or "BD").upper()
     lang_reg = _MINI_LANG_MAP.get(reg, "bn")
     aliases = _MINI_ALIASES.get(reg, [reg])
@@ -4635,7 +4728,7 @@ def _mini_register_one(region="BD", vc=None):
     client_ver = remote_v or appv
     session = _mini_make_session()
     try:
-        name = _mini_make_name()
+        name = _mini_make_name(name_prefix)
         password = _mini_gen_password()
         ua = _mini_random_ua(reg, appv)
         dev_id = f"02-{uuid.uuid4()}"
@@ -4768,13 +4861,15 @@ def _mini_register_one(region="BD", vc=None):
 
         homer_ok  = _mini_auto_homer(session, token, surl, rel_ver)
         banner_ok = _mini_auto_banner(session, token, surl, rel_ver)
-        bio_ok    = _mini_auto_bio(session, token, surl, rel_ver, _MINI_AUTO_BIO)
+        bio_ok    = _mini_auto_bio(session, token, surl, rel_ver, (bio_text if bio_text else _MINI_AUTO_BIO))
 
         return {
             "uid": str(uid), "password": password, "account_id": str(acc_id),
             "name": name, "region": reg, "server": server_name, "level": level,
             "ip": used_ip, "device_id": dev_id, "jwt_token": token,
-            "bio_ok": bio_ok, "banner_ok": banner_ok, "homer_ok": homer_ok,
+            "access_token": access_token, "server_url": surl,
+            "bio": (bio_text if bio_text else ""),
+            "bio_ok": bio_ok, "bio_status": bio_ok, "banner_ok": banner_ok, "homer_ok": homer_ok,
             "date_created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
     except Exception:
