@@ -1249,7 +1249,7 @@
         </span>
         <span class="status-pill tabular" id="power-pill">
           <span>Power:</span>
-          <strong id="power-pill-val" translate="no">ULTRA</strong>
+          <strong id="power-pill-val" translate="no">NORMAL</strong>
         </span>
         <span class="status-pill tabular mono" id="uptime-pill">00:00:00</span>
       </div>
@@ -1425,12 +1425,12 @@
             <div class="field">
               <div class="field-label-row">
                 <span>Engine Speed &amp; Power</span>
-                <span class="opt-tag" id="power-speed-badge">High-Speed Active</span>
+                <span class="opt-tag" id="power-speed-badge">Garena-Safe Default</span>
               </div>
               <div class="seg-group" role="group" aria-label="Power speed mode">
-                <button type="button" class="seg-btn" data-power="normal">Normal</button>
+                <button type="button" class="seg-btn active" data-power="normal">Normal</button>
                 <button type="button" class="seg-btn" data-power="turbo">Turbo</button>
-                <button type="button" class="seg-btn active power-ultra" data-power="ultra">Ultra</button>
+                <button type="button" class="seg-btn" data-power="ultra">Ultra</button>
                 <button type="button" class="seg-btn" data-power="overdrive">Overdrive</button>
               </div>
               <div class="power-meta tabular" id="power-meta-text">
@@ -1545,7 +1545,7 @@
 
       const state = {
         squads: 1,
-        powerMode: "ultra",
+        powerMode: "normal",
         logFilter: "all",
         logs: [],
         seenLogIds: new Set(),
@@ -1561,10 +1561,10 @@
       };
 
       const POWER_META = {
-        normal:    { badge: "Balanced Mode",     text: "Match interval: 2.0s · Reconnect: 1.8s", threads: "1 safe gen thread",  cls: "" },
-        turbo:     { badge: "Fast Mode",         text: "Match interval: 1.1s · Reconnect: 0.8s", threads: "2 smart gen threads", cls: "power-turbo" },
-        ultra:     { badge: "High-Speed Active", text: "Match interval: 0.6s · Reconnect: 0.4s", threads: "2 smart gen threads", cls: "power-ultra" },
-        overdrive: { badge: "Maximum Power",     text: "Match interval: 0.35s · Reconnect: 0.2s", threads: "3 smart gen threads", cls: "power-overdrive" },
+        normal:    { badge: "Garena-Safe Default", text: "Match interval: 2.2s · Reconnect: 2.0s (Zero Reset)", threads: "1 safe gen thread",  cls: "" },
+        turbo:     { badge: "Turbo Safe",          text: "Match interval: 1.8s · Reconnect: 1.6s",              threads: "2 smart gen threads", cls: "power-turbo" },
+        ultra:     { badge: "Ultra Speed",         text: "Match interval: 1.5s · Reconnect: 1.3s",              threads: "2 smart gen threads", cls: "power-ultra" },
+        overdrive: { badge: "Max Safe Overdrive",  text: "Match interval: 1.2s · Reconnect: 1.0s",              threads: "3 smart gen threads", cls: "power-overdrive" },
       };
 
       // DOM Refs
@@ -1705,7 +1705,7 @@
 
       // Power Mode selector
       function paintPowerMode(mode) {
-        const key = POWER_META[mode] ? mode : "ultra";
+        const key = POWER_META[mode] ? mode : "normal";
         state.powerMode = key;
         const meta = POWER_META[key];
         powerPillVal.textContent = key.toUpperCase();
@@ -2317,7 +2317,7 @@
       refreshGuildsBtn.addEventListener("click", () => fetchDashboardState(true));
 
       // Init
-      paintPowerMode("ultra");
+      paintPowerMode("normal");
       connectLogStream();
       fetchDashboardState();
       state.pollTimer = setInterval(() => fetchDashboardState(false), 3000);

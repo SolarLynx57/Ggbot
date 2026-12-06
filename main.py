@@ -2523,7 +2523,7 @@ async def create_four_accounts(
         bot_state.log(s, "info")
 
     try:
-        pmode = getattr(br_engine, "CURRENT_POWER_MODE", "ultra")
+        pmode = getattr(br_engine, "CURRENT_POWER_MODE", "normal")
         gen_workers = {"normal": 1, "turbo": 2, "ultra": 2, "overdrive": 3}.get(pmode, 2)
 
         label_guild = f"{gname} ({cid})" if gname else f"Guild {cid}"
@@ -2589,7 +2589,7 @@ async def create_four_accounts(
             pass
 
         # Partition into 4-bot BR squads for max glory throughput
-        stagger = 0.08 if pmode in ("ultra", "overdrive") else 0.2
+        stagger = 0.35
         squad_chunks = [accounts[i:i + 4] for i in range(0, len(accounts), 4)]
         launched_total = 0
 
@@ -3851,7 +3851,7 @@ def _build_active_guilds_payload() -> list:
 
 async def api_guilds(request):
     guilds = _build_active_guilds_payload()
-    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "ultra")
+    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "normal")
     pinfo = getattr(br_engine, "POWER_PROFILES", {}).get(pmode, {})
     return aiohttp.web.json_response({
         "ok": True,
@@ -3955,7 +3955,7 @@ async def api_guild_launch(request):
         "count": count,
         "guest_name": guest_name,
         "guest_bio": guest_bio,
-        "power_mode": getattr(br_engine, "CURRENT_POWER_MODE", "ultra"),
+        "power_mode": getattr(br_engine, "CURRENT_POWER_MODE", "normal"),
         "msg": f"Launching {count} bot(s) for {guild_name or clan_id} ({region})...",
     })
 
@@ -4084,7 +4084,7 @@ async def api_guild_stop_all(request):
 
 
 async def api_power_get(request):
-    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "ultra")
+    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "normal")
     profiles = getattr(br_engine, "POWER_PROFILES", {})
     return aiohttp.web.json_response({
         "ok": True,
@@ -4099,7 +4099,7 @@ async def api_power_set(request):
         body = await request.json()
     except Exception:
         return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON body"}, status=400)
-    mode = str(body.get("mode") or "ultra").strip().lower()
+    mode = str(body.get("mode") or "normal").strip().lower()
     if mode not in getattr(br_engine, "POWER_PROFILES", {}):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid power mode. Choose normal, turbo, ultra, or overdrive."}, status=400)
     applied = br_engine.apply_power_mode(mode)
@@ -5153,7 +5153,7 @@ async def main():
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
 
-    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "ultra").upper()
+    pmode = getattr(br_engine, "CURRENT_POWER_MODE", "normal").upper()
     bot_state.log(f"[WEB SERVER] Online on http://{WEB_HOST}:{WEB_PORT} | Power Mode: {pmode}", "success")
 
     if "--autoload" in sys.argv or os.environ.get("AUTO_LOAD_BOTS", "0") == "1":
