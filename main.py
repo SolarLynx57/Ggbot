@@ -3435,7 +3435,7 @@ def _ensure_guild_entry(guild_id: str, guild_name: str, region: str) -> dict:
             "status": "preparing",
             "rotation_total": 1,
             "rotation_current": 1,
-            "rotation_threshold": 45,
+            "rotation_threshold": 300,
             "rotation_active": False,
             "accumulated_matches": 0,
             "created_at": time.time(),
@@ -3488,21 +3488,22 @@ def _get_guild_current_squad_matches(gid: str) -> int:
 
 async def _run_guild_rotation_controller(base_cfg: dict):
     """
-    Runs 1..N fresh squad cycles for a guild.
-    - Default (when user leaves rotation blank) = 1 cycle (runs once, zero rotation).
-    - When user enters N (e.g. 3), after each squad reaches threshold matches (~45),
-      it FIRST stops the old running squad cleanly, THEN spawns the next fresh squad!
+    Runs 1..N fresh squad cycles for a guild without any hard match-count cap:
+    - Lets each squad play as many matches as it naturally can (48, 54, 60+).
+    - When user sets rotation > 1, monitors live match count: if matches stay frozen
+      (no increase) for 5 minutes (300s), it FIRST stops the old running squad cleanly,
+      THEN spawns the next fresh squad!
     """
     gid = str(base_cfg.get("clan_id") or base_cfg.get("_fallback_id") or "").strip()
     gname = base_cfg.get("guild_name") or "ELITE X"
     region = base_cfg.get("region", "IND")
     total_cycles = max(1, min(50, int(base_cfg.get("rotation_count") or 1)))
-    match_threshold = max(10, min(100, int(base_cfg.get("rotation_threshold") or 45)))
+    idle_rotate_sec = max(30, min(1800, int(base_cfg.get("idle_rotate_sec") or 300)))
 
     entry = _ensure_guild_entry(gid, gname, region)
     entry["rotation_total"] = total_cycles
     entry["rotation_current"] = 1
-    entry["rotation_threshold"] = match_threshold
+    entry["rotation_threshold"] = idle_rotate_sec
     entry["rotation_active"] = (total_cycles > 1)
     entry["accumulated_matches"] = 0
     entry["status"] = "preparing"
@@ -3542,8 +3543,9 @@ async def _run_guild_rotation_controller(base_cfg: dict):
                     print_success(f"✅ [ROTATION COMPLETE] All {total_cycles}/{total_cycles} fresh squads launched for '{gname}' ({gid}).")
                 return
 
-            # Wait until current squad reaches match_threshold (e.g. 45 matches) or stalls before rotating
-            print_info(f"⏳ [ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — will rotate to fresh squad after {match_threshold} matches...")
+            # No fixed match limit! Monitor until match count freezes for 5 minutes (idle_rotate_sec = 300s)
+            mins_label = f"{idle_rotate_sec // 60}m" if idle_rotate_sec >= 60 else f"{idle_rotate_sec}s"
+            print_info(f"⏳ [ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — unlimited matches until {mins_label} with 0 match progress...")
             last_mp = _get_guild_current_squad_matches(gid)
             last_progress_ts = time.time()
             while True:
@@ -3551,21 +3553,19 @@ async def _run_guild_rotation_controller(base_cfg: dict):
                 if entry.get("status") == "stopped":
                     return
                 cur_mp = _get_guild_current_squad_matches(gid)
-                if cur_mp > last_mp:
+                if cur_mp != last_mp:
                     last_mp = cur_mp
                     last_progress_ts = time.time()
                 alive_now = sum(
                     1 for u in entry.get("bot_uids", [])
                     if u in bot_state.account_workers and not bot_state.account_workers[u].done()
                 )
-                if cur_mp >= match_threshold:
-                    print_info(f"🎯 [ROTATION {cycle}/{total_cycles}] Reached {cur_mp}/{match_threshold} matches — rotating to next fresh squad!")
+                stalled_for = time.time() - last_progress_ts
+                if stalled_for >= idle_rotate_sec:
+                    print_info(f"⏱️ [ROTATION {cycle}/{total_cycles}] No match change for {mins_label} (stopped at {cur_mp} matches) — rotating to fresh squad!")
                     break
-                if alive_now == 0 and (time.time() - last_progress_ts) >= 20.0:
-                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] All bots in current squad stopped — rotating to fresh squad!")
-                    break
-                if cur_mp > 0 and (time.time() - last_progress_ts) >= 360.0:
-                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] Squad stalled at {cur_mp} matches for 6m — rotating to fresh squad!")
+                if alive_now == 0 and stalled_for >= 20.0:
+                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] All bots in current squad stopped at {cur_mp} matches — rotating to fresh squad!")
                     break
     except asyncio.CancelledError:
         pass
@@ -3756,9 +3756,9 @@ async def api_setup_config(request):
         rotation_count = int(raw_rot)
 
     try:
-        rotation_threshold = max(10, min(100, int(data.get("rotation_threshold") or 45)))
+        idle_rotate_sec = max(30, min(1800, int(data.get("idle_rotate_sec") or 300)))
     except Exception:
-        rotation_threshold = 45
+        idle_rotate_sec = 300
 
     cfg = {
         "launch_mode": mode,
@@ -3768,7 +3768,7 @@ async def api_setup_config(request):
         "name_prefix": name_prefix,
         "custom_bio": custom_bio,
         "rotation_count": rotation_count,
-        "rotation_threshold": rotation_threshold,
+        "idle_rotate_sec": idle_rotate_sec,
         "_fallback_id": f"_noguild_{int(time.time()*10)%100000}",
     }
 
@@ -3851,7 +3851,7 @@ async def api_guilds_list(request):
             "rotation_total": int(entry.get("rotation_total", 1) or 1),
             "rotation_current": int(entry.get("rotation_current", 1) or 1),
             "rotation_active": bool(entry.get("rotation_active", False)),
-            "rotation_threshold": int(entry.get("rotation_threshold", 45) or 45),
+            "rotation_threshold": int(entry.get("rotation_threshold", 300) or 300),
             "total_bots": len(entry["bot_uids"]),
             "alive_bots": alive,
             "active_matches": active_matches,
