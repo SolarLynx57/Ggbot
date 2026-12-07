@@ -3,41 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#09090b" />
-  <title>SRK Guild Glory Engine</title>
+  <meta name="theme-color" content="#07080c" />
+  <title>SRK Guild Glory Command</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-page: #09090b;
-      --bg-surface: #111114;
-      --bg-elevated: #18181c;
-      --bg-input: #0c0c0f;
-      --border-subtle: #232329;
-      --border-strong: #32323b;
-      --text-primary: #f4f4f5;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+      --bg-void: #07080c;
+      --bg-surface: #0e1017;
+      --bg-elevated: #151822;
+      --bg-input: #090b10;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f4f5f8;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
       --accent: #10b981;
-      --accent-hover: #059669;
+      --accent-bright: #34d399;
       --accent-soft: rgba(16, 185, 129, 0.12);
-      --accent-border: rgba(16, 185, 129, 0.32);
+      --accent-border: rgba(16, 185, 129, 0.36);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.12);
+      --cyan-border: rgba(56, 189, 248, 0.34);
       --amber: #f59e0b;
       --amber-soft: rgba(245, 158, 11, 0.12);
-      --amber-border: rgba(245, 158, 11, 0.34);
+      --amber-border: rgba(245, 158, 11, 0.36);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.12);
       --danger: #ef4444;
       --danger-hover: #dc2626;
       --danger-soft: rgba(239, 68, 68, 0.12);
-      --danger-border: rgba(239, 68, 68, 0.34);
-      --cyan: #38bdf8;
-      --cyan-soft: rgba(56, 189, 248, 0.12);
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
+      --danger-border: rgba(239, 68, 68, 0.36);
+      --radius-sm: 9px;
+      --radius-md: 13px;
+      --radius-lg: 18px;
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -45,24 +49,66 @@
     html {
       color-scheme: dark;
       overflow-x: clip;
-      background-color: var(--bg-page);
+      background-color: var(--bg-void);
     }
 
     body {
       margin: 0;
       min-height: 100vh;
       font-family: var(--font-sans);
-      background-color: var(--bg-page);
+      background-color: var(--bg-void);
       color: var(--text-primary);
       line-height: 1.5;
       overflow-x: clip;
       -webkit-font-smoothing: antialiased;
+      position: relative;
     }
 
     body.modal-open { overflow: hidden; }
 
-    button, input, select, textarea { font-family: inherit; color: inherit; }
+    /* Subtle 3D Architectural Perspective Grid & Ambient Glows (GPU-lightweight, zero lag) */
+    .bg-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
 
+    .bg-orb-1 {
+      position: absolute;
+      top: -140px;
+      left: 8%;
+      width: 440px;
+      height: 440px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.12) 0%, rgba(16, 185, 129, 0) 70%);
+      transform: translate3d(0, 0, 0);
+    }
+
+    .bg-orb-2 {
+      position: absolute;
+      top: 12%;
+      right: 4%;
+      width: 400px;
+      height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.09) 0%, rgba(56, 189, 248, 0) 70%);
+      transform: translate3d(0, 0, 0);
+    }
+
+    .bg-grid-floor {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0%, transparent 72%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0%, transparent 72%);
+    }
+
+    button, input, select, textarea { font-family: inherit; color: inherit; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     .tabular { font-variant-numeric: tabular-nums; }
@@ -77,23 +123,23 @@
       color: #03150e;
       padding: 8px 14px;
       border-radius: var(--radius-sm);
-      font-weight: 600;
+      font-weight: 700;
       text-decoration: none;
     }
     .skip-link:focus { left: 12px; }
 
-    /* Topbar */
+    /* Top Command Header */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background-color: rgba(9, 9, 11, 0.94);
+      background-color: rgba(7, 8, 12, 0.92);
       border-bottom: 1px solid var(--border-subtle);
       padding-top: env(safe-area-inset-top);
     }
 
     .topbar-inner {
-      max-width: 1320px;
+      max-width: 1340px;
       margin: 0 auto;
       padding: 12px 16px;
       display: flex;
@@ -103,22 +149,38 @@
       flex-wrap: wrap;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--accent-soft);
+    /* 3D Isometric Cube Emblem */
+    .cube-emblem {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.1));
       border: 1px solid var(--accent-border);
       display: grid;
       place-items: center;
-      color: var(--accent);
+      color: var(--accent-bright);
       flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transform: perspective(300px) rotateX(6deg) rotateY(-6deg);
+      transition: transform 280ms var(--ease-spring);
+    }
+    .brand:hover .cube-emblem {
+      transform: perspective(300px) rotateX(0deg) rotateY(0deg) scale(1.05);
     }
 
-    .brand-title { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 0.75rem; color: var(--text-muted); display: block; }
+    .brand-title {
+      margin: 0;
+      font-size: 1.04rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      background: linear-gradient(90deg, #ffffff 0%, #a7f3d0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub { font-size: 0.74rem; color: var(--text-muted); display: block; }
 
     .topbar-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -126,17 +188,18 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 600;
       background: var(--bg-elevated);
       border: 1px solid var(--border-subtle);
       color: var(--text-secondary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
     .status-pill.live {
-      color: var(--accent);
+      color: var(--accent-bright);
       border-color: var(--accent-border);
       background: var(--accent-soft);
     }
@@ -148,42 +211,79 @@
     }
 
     .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-    .status-pill.live .live-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+    .status-pill.live .live-dot { animation: pulseRing 1.8s ease-in-out infinite; }
 
-    @keyframes pulseDot {
+    @keyframes pulseRing {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.8); }
+      50% { opacity: 0.4; transform: scale(0.78); }
     }
 
-    /* Container */
+    /* Main Container */
     .container {
-      max-width: 1320px;
+      position: relative;
+      z-index: 1;
+      max-width: 1340px;
       margin: 0 auto;
-      padding: 18px 16px 48px;
+      padding: 20px 16px 56px;
       display: flex;
       flex-direction: column;
       gap: 20px;
     }
 
-    /* KPI Strip */
+    /* Stagger Entrance Animation (Compositor-Only transform + opacity) */
+    @keyframes riseIn {
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    .anim-enter {
+      animation: riseIn 420ms var(--ease-spring) both;
+    }
+    .anim-d1 { animation-delay: 40ms; }
+    .anim-d2 { animation-delay: 80ms; }
+    .anim-d3 { animation-delay: 120ms; }
+    .anim-d4 { animation-delay: 160ms; }
+
+    /* 3D Interactive Tilt Cards (KPI Strip) */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
+      perspective: 1100px;
     }
 
     .kpi-card {
-      background: var(--bg-surface);
+      position: relative;
+      background: linear-gradient(165deg, rgba(21, 24, 34, 0.96) 0%, rgba(12, 14, 20, 0.98) 100%);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
+      padding: 15px 16px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
       min-width: 0;
-      transition: border-color 160ms var(--ease-out);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transform-style: preserve-3d;
+      transition: transform 220ms var(--ease-spring), border-color 200ms var(--ease-smooth), box-shadow 220ms var(--ease-smooth);
+      overflow: hidden;
     }
-    .kpi-card:hover { border-color: var(--border-strong); }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(16, 185, 129, 0.11), transparent 65%);
+      opacity: 0;
+      transition: opacity 220ms var(--ease-smooth);
+      pointer-events: none;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .kpi-card:hover::after { opacity: 1; }
 
     .kpi-head {
       display: flex;
@@ -192,40 +292,55 @@
       gap: 8px;
       color: var(--text-secondary);
       font-size: 0.78rem;
-      font-weight: 500;
+      font-weight: 600;
     }
+
+    .kpi-icon-box {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .kpi-icon-box.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-bright); }
+    .kpi-icon-box.cyan { background: var(--cyan-soft); border-color: var(--cyan-border); color: var(--cyan); }
+    .kpi-icon-box.amber { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
 
     .kpi-value {
-      font-size: 1.55rem;
-      font-weight: 700;
-      letter-spacing: -0.025em;
+      font-size: 1.62rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
       color: var(--text-primary);
-      line-height: 1.2;
+      line-height: 1.18;
     }
-    .kpi-value.accent { color: var(--accent); }
+    .kpi-value.accent { color: var(--accent-bright); }
     .kpi-sub { font-size: 0.73rem; color: var(--text-muted); }
 
-    .kpi-flash { animation: gloryPop 420ms var(--ease-out); }
-    @keyframes gloryPop {
-      0% { transform: scale(1); }
-      40% { transform: scale(1.06); }
+    .kpi-flash { animation: valuePop 440ms var(--ease-spring); }
+    @keyframes valuePop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.08); }
       100% { transform: scale(1); }
     }
 
-    /* Workspace */
+    /* Workspace Grid */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 455px) minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
 
     .panel {
-      background: var(--bg-surface);
+      background: linear-gradient(180deg, rgba(16, 18, 26, 0.97) 0%, rgba(11, 13, 19, 0.99) 100%);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
       overflow: hidden;
       min-width: 0;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
     .panel-header {
@@ -236,20 +351,22 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.015);
     }
 
     .panel-title {
       margin: 0;
       font-size: 0.96rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 8px;
+      letter-spacing: -0.01em;
     }
 
     .panel-body { padding: 18px; }
 
-    /* Forms */
+    /* Form Controls */
     .form-grid { display: flex; flex-direction: column; gap: 14px; }
     .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -260,16 +377,16 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 0.8rem;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--text-secondary);
     }
 
-    .req-tag { color: var(--accent); font-size: 0.72rem; font-weight: 600; }
-    .opt-tag { color: var(--text-muted); font-size: 0.72rem; font-weight: 500; }
+    .req-tag { color: var(--accent-bright); font-size: 0.71rem; font-weight: 700; }
+    .opt-tag { color: var(--text-muted); font-size: 0.71rem; font-weight: 500; }
 
     .char-count { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
     .char-count.near { color: var(--amber); }
-    .char-count.full { color: var(--accent); }
+    .char-count.full { color: var(--accent-bright); }
     .char-count.over { color: var(--danger); }
 
     .input, .select, .textarea {
@@ -281,16 +398,81 @@
       border: 1px solid var(--border-subtle);
       color: var(--text-primary);
       font-size: 0.88rem;
-      transition: border-color 140ms var(--ease-out);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+      transition: border-color 160ms var(--ease-smooth), box-shadow 160ms var(--ease-smooth);
     }
-    .textarea { min-height: 68px; resize: vertical; line-height: 1.45; }
+    .textarea { min-height: 64px; resize: vertical; line-height: 1.45; }
     .input:hover, .select:hover, .textarea:hover { border-color: var(--border-strong); }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(16, 185, 129, 0.14);
+      outline: none;
+    }
     .input.invalid, .textarea.invalid { border-color: var(--danger); }
 
-    .field-error { font-size: 0.76rem; color: var(--danger); display: none; }
+    .field-error { font-size: 0.75rem; color: var(--danger); display: none; }
     .field-error.visible { display: block; }
-    .field-hint { font-size: 0.73rem; color: var(--text-muted); }
+    .field-hint { font-size: 0.72rem; color: var(--text-muted); line-height: 1.4; }
 
+    /* Fresh Squad Rotation Card */
+    .rotation-box {
+      background: linear-gradient(145deg, rgba(21, 25, 36, 0.9), rgba(11, 14, 21, 0.95));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 180ms var(--ease-smooth);
+    }
+    .rotation-box.active-rot {
+      border-color: var(--cyan-border);
+      background: linear-gradient(145deg, rgba(16, 30, 42, 0.75), rgba(11, 14, 21, 0.95));
+    }
+
+    .rotation-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rotation-title {
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rot-presets {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .rot-chip {
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-smooth), border-color 140ms var(--ease-smooth), color 140ms var(--ease-smooth), transform 120ms var(--ease-spring);
+    }
+    .rot-chip:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .rot-chip:active { transform: scale(0.95); }
+    .rot-chip.active {
+      background: var(--cyan-soft);
+      border-color: var(--cyan-border);
+      color: var(--cyan);
+    }
+
+    /* Segmented Launch Mode */
     .seg-group {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -311,19 +493,19 @@
       font-weight: 600;
       cursor: pointer;
       min-height: 36px;
-      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+      transition: background-color 150ms var(--ease-smooth), color 150ms var(--ease-smooth), border-color 150ms var(--ease-smooth), transform 120ms var(--ease-spring);
     }
     .seg-btn:hover { color: var(--text-primary); }
-    .seg-btn:active { transform: scale(0.97); }
+    .seg-btn:active { transform: scale(0.96); }
     .seg-btn.active {
       background: var(--accent-soft);
-      color: var(--accent);
+      color: var(--accent-bright);
       border-color: var(--accent-border);
     }
 
-    .divider { height: 1px; background: var(--border-subtle); margin: 2px 0; }
+    .divider { height: 1px; background: var(--border-subtle); margin: 1px 0; }
 
-    /* Buttons */
+    /* Tactile 3D Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -333,34 +515,72 @@
       padding: 9px 15px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
+      background: linear-gradient(180deg, #1b1f2c 0%, #141722 100%);
       color: var(--text-primary);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out), opacity 150ms var(--ease-out);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: transform 150ms var(--ease-spring), border-color 150ms var(--ease-smooth), background 150ms var(--ease-smooth), box-shadow 150ms var(--ease-smooth);
     }
-    .btn:hover:not(:disabled) { border-color: #464652; background: #202026; }
-    .btn:active:not(:disabled) { transform: scale(0.98); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:hover:not(:disabled) {
+      transform: translate3d(0, -1px, 0);
+      border-color: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 7px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .btn:active:not(:disabled) { transform: translate3d(0, 1px, 0) scale(0.985); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #03150e;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border-color: rgba(52, 211, 153, 0.6);
+      color: #02140d;
       width: 100%;
-      min-height: 46px;
-      font-size: 0.9rem;
+      min-height: 48px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #03150e; }
+    .btn-primary::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+      transform: skewX(-20deg);
+      transition: left 550ms var(--ease-smooth);
+      pointer-events: none;
+    }
+    .btn-primary:hover:not(:disabled)::before { left: 150%; }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+      border-color: #6ee7b7;
+      color: #02140d;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
 
-    .btn-danger { background: var(--danger-soft); border-color: var(--danger-border); color: #fca5a5; }
-    .btn-danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+    .btn-danger {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.16) 0%, rgba(185, 28, 28, 0.16) 100%);
+      border-color: var(--danger-border);
+      color: #fca5a5;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      border-color: #f87171;
+      color: #ffffff;
+    }
 
-    .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #ffffff; }
-    .btn-danger-solid:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
+    .btn-danger-solid {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      border-color: #f87171;
+      color: #ffffff;
+    }
 
-    .btn-sm { min-height: 34px; padding: 6px 11px; font-size: 0.78rem; }
+    .btn-sm { min-height: 34px; padding: 6px 11px; font-size: 0.77rem; }
 
     .spin { animation: spin360 0.8s linear infinite; }
     @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -374,22 +594,22 @@
       color: var(--text-secondary);
       border-radius: 999px;
       padding: 4px 10px;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 600;
       cursor: pointer;
       min-height: 30px;
-      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+      transition: background-color 140ms var(--ease-smooth), color 140ms var(--ease-smooth), border-color 140ms var(--ease-smooth);
     }
     .filter-pill.active {
       background: var(--accent-soft);
       border-color: var(--accent-border);
-      color: var(--accent);
+      color: var(--accent-bright);
     }
 
-    .log-shell { position: relative; background: #070709; }
+    .log-shell { position: relative; background: #06070a; }
 
     .log-viewport {
-      height: 460px;
+      height: 510px;
       overflow-y: auto;
       overflow-x: hidden;
       overscroll-behavior: contain;
@@ -400,27 +620,34 @@
       scroll-behavior: auto;
     }
 
+    @keyframes logSlide {
+      from { opacity: 0; transform: translate3d(6px, 0, 0); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
     .log-row {
       display: grid;
       grid-template-columns: 84px 56px minmax(0, 1fr);
       gap: 8px;
-      padding: 4px 6px;
+      padding: 4px 7px;
       border-radius: 6px;
       align-items: baseline;
       border-left: 2px solid transparent;
+      animation: logSlide 180ms var(--ease-smooth);
     }
     .log-row + .log-row { margin-top: 2px; }
 
-    .log-row.cat-glory { background: rgba(16, 185, 129, 0.09); border-left-color: var(--accent); }
-    .log-row.cat-match { background: rgba(56, 189, 248, 0.07); border-left-color: var(--cyan); }
-    .log-row.cat-error { background: rgba(239, 68, 68, 0.09); border-left-color: var(--danger); }
+    .log-row.cat-glory { background: rgba(16, 185, 129, 0.1); border-left-color: var(--accent); }
+    .log-row.cat-match { background: rgba(56, 189, 248, 0.08); border-left-color: var(--cyan); }
+    .log-row.cat-squad { background: rgba(245, 158, 11, 0.07); border-left-color: var(--amber); }
+    .log-row.cat-error { background: rgba(239, 68, 68, 0.1); border-left-color: var(--danger); }
 
     .log-time { color: var(--text-muted); font-size: 0.71rem; }
 
     .log-tag {
       display: inline-block;
       text-align: center;
-      font-size: 0.65rem;
+      font-size: 0.64rem;
       font-weight: 700;
       padding: 1px 5px;
       border-radius: 4px;
@@ -428,7 +655,7 @@
       background: var(--bg-elevated);
       color: var(--text-secondary);
     }
-    .log-tag.glory { background: var(--accent-soft); color: var(--accent); }
+    .log-tag.glory { background: var(--accent-soft); color: var(--accent-bright); }
     .log-tag.match { background: var(--cyan-soft); color: var(--cyan); }
     .log-tag.squad { background: var(--amber-soft); color: var(--amber); }
     .log-tag.error { background: var(--danger-soft); color: #fca5a5; }
@@ -458,21 +685,21 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
+      padding: 7px 14px;
       border-radius: 999px;
-      background: var(--accent);
-      color: #03150e;
-      border: none;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #02140d;
+      border: 1px solid rgba(255, 255, 255, 0.25);
       font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
       opacity: 0;
       pointer-events: none;
-      transform: translateY(8px);
-      transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+      transform: translate3d(0, 8px, 0);
+      transition: opacity 160ms var(--ease-smooth), transform 180ms var(--ease-spring);
     }
-    .resume-live-btn.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .resume-live-btn.visible { opacity: 1; pointer-events: auto; transform: translate3d(0, 0, 0); }
 
     .log-footer {
       padding: 8px 14px;
@@ -499,50 +726,56 @@
     }
 
     .guilds-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .guilds-title { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; }
+    .guilds-title { margin: 0; font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; }
 
     .count-badge {
-      padding: 2px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 0.75rem;
-      font-weight: 600;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-secondary);
+      font-weight: 700;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-bright);
     }
 
     .guilds-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .guilds-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr));
       gap: 14px;
+      perspective: 1200px;
     }
 
     .guild-card {
-      background: var(--bg-surface);
+      background: linear-gradient(165deg, rgba(19, 22, 32, 0.97) 0%, rgba(11, 13, 19, 0.99) 100%);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
       min-width: 0;
-      transition: border-color 160ms var(--ease-out);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transform-style: preserve-3d;
+      transition: transform 220ms var(--ease-spring), border-color 200ms var(--ease-smooth), box-shadow 220ms var(--ease-smooth);
     }
-    .guild-card:hover { border-color: var(--border-strong); }
+    .guild-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
 
     .guild-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .guild-ident { min-width: 0; flex: 1; }
-    .guild-name { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); overflow-wrap: break-word; }
+    .guild-name { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--text-primary); overflow-wrap: break-word; }
 
     .guild-sub-row {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-top: 4px;
+      margin-top: 5px;
       flex-wrap: wrap;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-secondary);
     }
 
@@ -550,28 +783,29 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 6px;
       background: var(--bg-elevated);
       border: 1px solid var(--border-subtle);
       color: var(--text-secondary);
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       cursor: pointer;
     }
-    .copy-id-btn.copied { color: var(--accent); border-color: var(--accent-border); }
+    .copy-id-btn.copied { color: var(--accent-bright); border-color: var(--accent-border); }
 
     .region-chip {
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 6px;
       background: var(--bg-elevated);
       border: 1px solid var(--border-subtle);
       font-size: 0.7rem;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-secondary);
     }
-    .region-chip.running { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .region-chip.running { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-bright); }
     .region-chip.preparing { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+    .region-chip.rot { background: var(--cyan-soft); border-color: var(--cyan-border); color: var(--cyan); }
 
     .guild-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
@@ -581,13 +815,14 @@
       border-radius: 10px;
       padding: 10px;
       min-width: 0;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
     }
-    .gstat-label { font-size: 0.7rem; color: var(--text-muted); display: block; margin-bottom: 2px; }
-    .gstat-val { font-size: 1.08rem; font-weight: 700; color: var(--text-primary); display: block; }
-    .gstat-val.accent { color: var(--accent); }
+    .gstat-label { font-size: 0.69rem; color: var(--text-muted); display: block; margin-bottom: 2px; }
+    .gstat-val { font-size: 1.08rem; font-weight: 800; color: var(--text-primary); display: block; }
+    .gstat-val.accent { color: var(--accent-bright); }
     .gstat-val.cyan { color: var(--cyan); }
     .gstat-val.amber { color: var(--amber); }
-    .gstat-note { font-size: 0.68rem; color: var(--text-muted); display: block; margin-top: 2px; }
+    .gstat-note { font-size: 0.67rem; color: var(--text-muted); display: block; margin-top: 2px; }
 
     .guild-custom-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; color: var(--text-secondary); }
     .meta-chip {
@@ -614,7 +849,7 @@
       user-select: none;
     }
     .bots-summary::-webkit-details-marker { display: none; }
-    .bots-summary svg { transition: transform 160ms var(--ease-out); }
+    .bots-summary svg { transition: transform 180ms var(--ease-spring); }
     .bots-details[open] .bots-summary svg { transform: rotate(180deg); }
 
     .bots-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -642,19 +877,19 @@
       color: var(--text-secondary);
       flex-shrink: 0;
     }
-    .bot-status.online { background: var(--accent-soft); color: var(--accent); }
+    .bot-status.online { background: var(--accent-soft); color: var(--accent-bright); }
     .bot-status.match { background: var(--cyan-soft); color: var(--cyan); }
     .bot-status.err { background: var(--danger-soft); color: #fca5a5; }
 
     .empty-guilds {
-      background: var(--bg-surface);
+      background: linear-gradient(180deg, rgba(16, 18, 26, 0.8), rgba(10, 12, 18, 0.9));
       border: 1px dashed var(--border-strong);
       border-radius: var(--radius-lg);
-      padding: 36px 20px;
+      padding: 38px 20px;
       text-align: center;
       color: var(--text-secondary);
     }
-    .empty-guilds h3 { margin: 10px 0 4px; font-size: 0.96rem; color: var(--text-primary); }
+    .empty-guilds h3 { margin: 10px 0 4px; font-size: 0.98rem; color: var(--text-primary); }
     .empty-guilds p { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
 
     /* Modals */
@@ -662,14 +897,14 @@
       position: fixed;
       inset: 0;
       z-index: 80;
-      background: rgba(0, 0, 0, 0.74);
+      background: rgba(3, 4, 7, 0.78);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 160ms var(--ease-out);
+      transition: opacity 160ms var(--ease-smooth);
     }
     .modal-backdrop.open { opacity: 1; pointer-events: auto; }
 
@@ -680,11 +915,12 @@
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-lg);
       padding: 20px;
-      transform: scale(0.96);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+      transform: perspective(600px) rotateX(6deg) scale(0.95);
       opacity: 0;
-      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+      transition: transform 220ms var(--ease-spring), opacity 180ms var(--ease-smooth);
     }
-    .modal-backdrop.open .modal-card { transform: scale(1); opacity: 1; }
+    .modal-backdrop.open .modal-card { transform: perspective(600px) rotateX(0deg) scale(1); opacity: 1; }
 
     .modal-icon {
       width: 40px;
@@ -697,7 +933,7 @@
       place-items: center;
       margin-bottom: 12px;
     }
-    .modal-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 700; }
+    .modal-title { margin: 0 0 6px; font-size: 1.04rem; font-weight: 700; }
     .modal-desc { margin: 0 0 18px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
@@ -711,9 +947,10 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      transform: scale(0.97);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+      transform: scale(0.96);
       opacity: 0;
-      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+      transition: transform 200ms var(--ease-spring), opacity 180ms var(--ease-smooth);
     }
     .modal-backdrop.open .debug-modal-card { transform: scale(1); opacity: 1; }
 
@@ -730,7 +967,7 @@
     .debug-modal-body {
       flex: 1;
       overflow-y: auto;
-      background: #070709;
+      background: #06070a;
       padding: 12px 14px;
       font-family: var(--font-mono);
       font-size: 0.75rem;
@@ -761,22 +998,22 @@
       padding: 10px 14px;
       border-radius: 10px;
       font-size: 0.82rem;
-      font-weight: 500;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      animation: toastIn 180ms var(--ease-out);
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      animation: toastIn 200ms var(--ease-spring);
     }
     .toast.success { border-color: var(--accent-border); }
     .toast.error { border-color: var(--danger-border); }
     .toast.warning { border-color: var(--amber-border); }
 
     @keyframes toastIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     @media (max-width: 1024px) {
       .workspace { grid-template-columns: minmax(0, 1fr); }
-      .log-viewport { height: 360px; }
+      .log-viewport { height: 370px; }
     }
     @media (max-width: 680px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -789,23 +1026,32 @@
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
+      .kpi-card, .guild-card, .cube-emblem { transform: none !important; }
     }
   </style>
 </head>
 <body>
+  <div class="bg-stage" aria-hidden="true">
+    <div class="bg-orb-1"></div>
+    <div class="bg-orb-2"></div>
+    <div class="bg-grid-floor"></div>
+  </div>
+
   <a href="#main-content" class="skip-link">Skip to controls</a>
 
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        <div class="cube-emblem" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
           </svg>
         </div>
         <div>
-          <h1 class="brand-title" translate="no">SRK Guild Engine</h1>
-          <span class="brand-sub">Multi-Guild BR Rank Glory Control Center</span>
+          <h1 class="brand-title" translate="no">SRK Guild Glory Command</h1>
+          <span class="brand-sub">Multi-Guild BR Rank Engine · Auto-Rotation Ready</span>
         </div>
       </div>
 
@@ -824,39 +1070,47 @@
   </header>
 
   <main id="main-content" class="container">
-    <!-- Top KPI Metrics -->
+    <!-- 3D Interactive KPI Cards -->
     <section class="kpi-grid" aria-label="Live summary metrics">
-      <div class="kpi-card">
+      <div class="kpi-card tilt-card anim-enter anim-d1">
         <div class="kpi-head">
           <span>Active Guilds</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span class="kpi-icon-box" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
         </div>
         <div id="kpi-guilds" class="kpi-value tabular">0</div>
-        <div class="kpi-sub">Active tracked guilds</div>
+        <div class="kpi-sub">Active tracked targets</div>
       </div>
 
-      <div class="kpi-card">
+      <div class="kpi-card tilt-card anim-enter anim-d2">
         <div class="kpi-head">
           <span>Active Bots</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="kpi-icon-box cyan" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
         </div>
         <div id="kpi-bots" class="kpi-value tabular">0</div>
         <div class="kpi-sub">Live running workers</div>
       </div>
 
-      <div class="kpi-card">
+      <div class="kpi-card tilt-card anim-enter anim-d3">
         <div class="kpi-head">
           <span>Matches Played</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="kpi-icon-box amber" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </span>
         </div>
         <div id="kpi-matches" class="kpi-value tabular">0</div>
         <div class="kpi-sub">Completed BR rounds</div>
       </div>
 
-      <div class="kpi-card">
+      <div class="kpi-card tilt-card anim-enter anim-d4">
         <div class="kpi-head">
           <span>Total Glory</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span class="kpi-icon-box accent" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </span>
         </div>
         <div id="kpi-glory" class="kpi-value accent tabular">0</div>
         <div class="kpi-sub">Calculated total glory</div>
@@ -865,11 +1119,11 @@
 
     <!-- Primary Workspace -->
     <section class="workspace">
-      <!-- Left: Guild Launch Controls -->
-      <div class="panel">
+      <!-- Left: Guild Launch + Fresh Squad Auto-Rotation -->
+      <div class="panel anim-enter anim-d2">
         <div class="panel-header">
           <h2 class="panel-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Launch Guild Squad
           </h2>
           <span class="opt-tag">Working Core · IST</span>
@@ -928,8 +1182,8 @@
 
               <div class="field">
                 <div class="field-label-row">
-                  <span>Launch Mode</span>
-                  <span class="opt-tag tabular" id="mode-tag">4 bots</span>
+                  <span>Squad Size</span>
+                  <span class="opt-tag tabular" id="mode-tag">4 bots (1×4)</span>
                 </div>
                 <div class="seg-group" role="group" aria-label="Launch mode">
                   <button type="button" class="seg-btn active" data-mode="1">1×4</button>
@@ -937,6 +1191,43 @@
                   <button type="button" class="seg-btn" data-mode="3">Saved</button>
                 </div>
               </div>
+            </div>
+
+            <!-- Fresh Squad Auto-Rotation Option -->
+            <div id="rotation-box" class="rotation-box">
+              <div class="rotation-top">
+                <span class="rotation-title">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                  <label for="rotation-count">Fresh Squad Rotation</label>
+                </span>
+                <span class="opt-tag" id="rotation-badge">1× Run (Blank = Once)</span>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <input
+                    id="rotation-count"
+                    name="rotation_count"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    maxlength="2"
+                    placeholder="Blank = 1 time (e.g. 2, 3, 5)"
+                    class="input mono"
+                  />
+                </div>
+                <div class="rot-presets" aria-label="Quick rotation presets">
+                  <button type="button" class="rot-chip active" data-rot="">1× Once</button>
+                  <button type="button" class="rot-chip" data-rot="2">2× Rotate</button>
+                  <button type="button" class="rot-chip" data-rot="3">3× Rotate</button>
+                  <button type="button" class="rot-chip" data-rot="5">5× Rotate</button>
+                </div>
+              </div>
+
+              <span id="rotation-err" class="field-error" role="alert"></span>
+              <span class="field-hint">
+                Check guild member slots before setting rotation. Each cycle automatically <strong>stops the old squad first</strong> after ~45 matches, then launches a fresh squad.
+              </span>
             </div>
 
             <div class="divider"></div>
@@ -958,7 +1249,6 @@
                 class="input"
               />
               <span id="guest-name-err" class="field-error" role="alert"></span>
-              <span class="field-hint">Letters/numbers/underscore, max 8 chars. Leave blank for auto names.</span>
             </div>
 
             <div class="field">
@@ -986,10 +1276,10 @@
       </div>
 
       <!-- Right: Glitch-Free Live Logs -->
-      <div class="panel">
+      <div class="panel anim-enter anim-d3">
         <div class="panel-header">
           <h2 class="panel-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             Live Engine Logs
           </h2>
           <div class="log-toolbar">
@@ -1028,7 +1318,7 @@
     </section>
 
     <!-- Bottom: All Active Guilds -->
-    <section id="active-guilds-section" class="guilds-section" aria-label="All Active Guilds">
+    <section id="active-guilds-section" class="guilds-section anim-enter anim-d4" aria-label="All Active Guilds">
       <div class="guilds-header">
         <div class="guilds-title-wrap">
           <h2 class="guilds-title">All Active Guilds</h2>
@@ -1118,6 +1408,10 @@
       const clanIdErr = $("clan-id-err");
       const guildNameInput = $("guild-name");
       const regionSelect = $("region-select");
+      const rotationBox = $("rotation-box");
+      const rotationInput = $("rotation-count");
+      const rotationBadge = $("rotation-badge");
+      const rotationErr = $("rotation-err");
       const guestNameInput = $("guest-name");
       const guestNameCount = $("guest-name-count");
       const guestNameErr = $("guest-name-err");
@@ -1161,6 +1455,34 @@
 
       const toastRegion = $("toast-region");
 
+      // GPU-accelerated 3D Perspective Tilt on Cards (Pointer-safe, zero layout thrash)
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function attach3DTilt(el, maxDeg = 4.5) {
+        if (reduceMotion || !el) return;
+        let rafId = 0;
+        el.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse") return;
+          const rect = el.getBoundingClientRect();
+          const px = (e.clientX - rect.left) / rect.width;
+          const py = (e.clientY - rect.top) / rect.height;
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(() => {
+            const rx = (0.5 - py) * maxDeg * 2;
+            const ry = (px - 0.5) * maxDeg * 2;
+            el.style.setProperty("--mx", `${Math.round(px * 100)}%`);
+            el.style.setProperty("--my", `${Math.round(py * 100)}%`);
+            el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translate3d(0, -2px, 0)`;
+          });
+        }, { passive: true });
+
+        el.addEventListener("pointerleave", () => {
+          if (rafId) cancelAnimationFrame(rafId);
+          el.style.transform = "";
+        }, { passive: true });
+      }
+
+      document.querySelectorAll(".tilt-card").forEach((c) => attach3DTilt(c, 5));
+
       function escapeHtml(str) {
         return String(str ?? "")
           .replace(/&/g, "&amp;")
@@ -1189,7 +1511,7 @@
         toastRegion.appendChild(el);
         setTimeout(() => {
           el.style.opacity = "0";
-          el.style.transform = "translateY(6px)";
+          el.style.transform = "translate3d(0, 6px, 0)";
           setTimeout(() => el.remove(), 180);
         }, 3000);
       }
@@ -1221,7 +1543,7 @@
         const up = String(msg || "").toUpperCase();
         if (up.includes("GLORY")) return "glory";
         if (up.includes("[MATCH") || up.includes("MATCH FOUND") || up.includes("END CMD=") || up.includes("FINISHED NATURALLY") || up.includes("[SEARCH]")) return "match";
-        if (up.includes("[SQUAD]") || up.includes("[TEAM]") || up.includes("GUILD") || up.includes("FULL TEAM")) return "squad";
+        if (up.includes("[SQUAD]") || up.includes("[TEAM]") || up.includes("GUILD") || up.includes("FULL TEAM") || up.includes("[ROTATION")) return "squad";
         if (up.includes("ERROR") || up.includes("FAILED") || up.includes("BANNED") || up.includes("ERRNO")) return "error";
         return "system";
       }
@@ -1273,14 +1595,46 @@
         }
       });
 
+      // Fresh Squad Rotation input + quick preset chips
+      function syncRotationUI(valStr) {
+        const clean = String(valStr || "").replace(/\D/g, "").slice(0, 2);
+        rotationInput.value = clean;
+        rotationInput.classList.remove("invalid");
+        rotationErr.classList.remove("visible");
+
+        const num = clean === "" ? 1 : Number(clean);
+        if (clean !== "" && (num < 1 || num > 50)) {
+          rotationInput.classList.add("invalid");
+          rotationErr.textContent = "Enter 1–50 or leave blank for 1 run.";
+          rotationErr.classList.add("visible");
+        }
+
+        if (num > 1) {
+          rotationBox.classList.add("active-rot");
+          rotationBadge.textContent = `${num}× Fresh Squads`;
+        } else {
+          rotationBox.classList.remove("active-rot");
+          rotationBadge.textContent = "1× Run (Blank = Once)";
+        }
+
+        document.querySelectorAll("[data-rot]").forEach((chip) => {
+          chip.classList.toggle("active", chip.dataset.rot === clean);
+        });
+      }
+
+      rotationInput.addEventListener("input", () => syncRotationUI(rotationInput.value));
+      document.querySelectorAll("[data-rot]").forEach((chip) => {
+        chip.addEventListener("click", () => syncRotationUI(chip.dataset.rot));
+      });
+
       // Launch Mode Selector ("1" = 4 bots, "2" = 8 bots, "3" = Saved)
-      const MODE_LABELS = { "1": "4 bots", "2": "8 bots", "3": "Saved JSON" };
+      const MODE_LABELS = { "1": "4 bots (1×4)", "2": "8 bots (2×4)", "3": "Saved JSON" };
       document.querySelectorAll("[data-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.launchMode = btn.dataset.mode || "1";
           document.querySelectorAll("[data-mode]").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
-          modeTag.textContent = MODE_LABELS[state.launchMode] || "4 bots";
+          modeTag.textContent = MODE_LABELS[state.launchMode] || "4 bots (1×4)";
         });
       });
 
@@ -1466,7 +1820,7 @@
       });
 
       // ============================================================
-      // DEBUG LOGS MODAL (Raw Server Logs)
+      // DEBUG LOGS MODAL
       // ============================================================
       let rawDebugLines = [];
 
@@ -1603,6 +1957,12 @@
           card.className = "guild-card";
 
           const statusCls = g.status === "running" ? "running" : (g.status === "preparing" ? "preparing" : "");
+          const rotTotal = Number(g.rotation_total || 1);
+          const rotCur = Number(g.rotation_current || 1);
+          const rotChip = rotTotal > 1
+            ? `<span class="region-chip rot tabular">Squad ${rotCur}/${rotTotal}</span>`
+            : "";
+
           const metaChips = [];
           if (g.guest_name) metaChips.push(`<span class="meta-chip">Guest Name: <strong class="mono">${escapeHtml(g.guest_name)}</strong></span>`);
           if (g.guest_bio) metaChips.push(`<span class="meta-chip" title="${escapeHtml(g.guest_bio)}">Bio: ${escapeHtml(g.guest_bio)}</span>`);
@@ -1634,6 +1994,7 @@
                   </button>
                   <span class="region-chip">${escapeHtml(g.region)}</span>
                   <span class="region-chip ${statusCls}">${escapeHtml(String(g.status || "running").toUpperCase())}</span>
+                  ${rotChip}
                 </div>
               </div>
               <button
@@ -1675,6 +2036,7 @@
             </details>
           `;
 
+          attach3DTilt(card, 3);
           frag.appendChild(card);
         }
 
@@ -1699,7 +2061,7 @@
           const gname = delBtn.dataset.deleteName || `Guild ${gid}`;
           openConfirmModal({
             title: `Delete ${gname}?`,
-            desc: `All active bots running for Guild ID ${gid} will be stopped immediately. Click OK to confirm.`,
+            desc: `All active bots and any queued fresh squad rotations for Guild ID ${gid} will be stopped immediately. Click OK to confirm.`,
             confirmText: "OK, Stop & Delete",
             onConfirm: async () => {
               const r = await fetch("/api/guild/stop", {
@@ -1719,7 +2081,7 @@
       stopAllBtn.addEventListener("click", () => {
         openConfirmModal({
           title: "Stop All Active Guilds?",
-          desc: "This will immediately stop every running bot across all active guilds. Click OK to confirm.",
+          desc: "This will immediately stop every running bot and all fresh squad rotations across all guilds. Click OK to confirm.",
           confirmText: "OK, Stop All",
           onConfirm: async () => {
             const r = await fetch("/api/guild/stop_all", { method: "POST" });
@@ -1731,7 +2093,7 @@
         });
       });
 
-      // Launch Guild Form Submit -> MULTI-GG exact working POST /api/setup-config
+      // Launch Guild Form Submit
       launchForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const guildId = clanIdInput.value.trim();
@@ -1739,6 +2101,7 @@
         const namePrefix = guestNameInput.value.trim();
         const customBio = guestBioInput.value.trim();
         const region = regionSelect.value;
+        const rotRaw = rotationInput.value.trim();
 
         let valid = true;
         if (!guildId || !/^\d{5,20}$/.test(guildId)) {
@@ -1749,6 +2112,13 @@
         } else {
           clanIdInput.classList.remove("invalid");
           clanIdErr.classList.remove("visible");
+        }
+
+        if (rotRaw !== "" && (!/^\d+$/.test(rotRaw) || Number(rotRaw) < 1 || Number(rotRaw) > 50)) {
+          rotationInput.classList.add("invalid");
+          rotationErr.textContent = "Enter 1–50 or leave blank for 1 run.";
+          rotationErr.classList.add("visible");
+          valid = false;
         }
 
         if (namePrefix.length > 8) {
@@ -1775,6 +2145,7 @@
               guild_name: guildName,
               name_prefix: namePrefix,
               custom_bio: customBio,
+              rotation_count: rotRaw,
             }),
           });
           const d = await r.json();

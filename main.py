@@ -3391,6 +3391,35 @@ _active_guilds: Dict[str, dict] = {}      # guild_id -> {name, region, bot_uids,
 _setup_lock = asyncio.Lock()              # serialize wizard runs (safe rate limits)
 
 
+def _stop_guild_workers_only(gid: str) -> int:
+    """Stop and clean all currently running workers for a single guild before rotating to a fresh squad."""
+    entry = _active_guilds.get(gid)
+    if not entry:
+        return 0
+    stopped = 0
+    for uid in list(entry.get("bot_uids", [])):
+        t = bot_state.account_workers.pop(uid, None)
+        if t is not None:
+            try:
+                t.cancel()
+                stopped += 1
+            except Exception:
+                pass
+        try:
+            bot_state.close_writers_for_account(uid)
+        except Exception:
+            pass
+        acc_key = bot_state._resolve_uid(uid)
+        bot_state.update_status(uid, "OFFLINE", 0)
+        if acc_key in bot_state.accounts:
+            bot_state.accounts.pop(acc_key, None)
+        if uid in bot_state.accounts:
+            bot_state.accounts.pop(uid, None)
+    entry["bot_uids"].clear()
+    entry["batches"].clear()
+    return stopped
+
+
 def _ensure_guild_entry(guild_id: str, guild_name: str, region: str) -> dict:
     """Create or update a guild entry in the active tracker."""
     gid = str(guild_id or "").strip() or f"_noguild_{int(time.time()*10)%100000}"
@@ -3404,6 +3433,11 @@ def _ensure_guild_entry(guild_id: str, guild_name: str, region: str) -> dict:
             "bot_uids": [],
             "batches": [],
             "status": "preparing",
+            "rotation_total": 1,
+            "rotation_current": 1,
+            "rotation_threshold": 45,
+            "rotation_active": False,
+            "accumulated_matches": 0,
             "created_at": time.time(),
             "updated_at": time.time(),
         }
@@ -3433,6 +3467,112 @@ async def api_admin_history(request):
             })
     rows.sort(key=lambda x: x.get("at", 0), reverse=True)
     return aiohttp.web.json_response({"ok": True, "history": rows[:500]})
+
+
+# ==================== FRESH SQUAD AUTO-ROTATION CONTROLLER ====================
+_rotation_tasks: Dict[str, asyncio.Task] = {}
+
+
+def _get_guild_current_squad_matches(gid: str) -> int:
+    entry = _active_guilds.get(gid)
+    if not entry:
+        return 0
+    best = 0
+    for uid in entry.get("bot_uids", []):
+        live = bot_state.get_account(uid) or {}
+        mp = int(live.get("matches_played", live.get("matches", 0)) or 0)
+        if mp > best:
+            best = mp
+    return best
+
+
+async def _run_guild_rotation_controller(base_cfg: dict):
+    """
+    Runs 1..N fresh squad cycles for a guild.
+    - Default (when user leaves rotation blank) = 1 cycle (runs once, zero rotation).
+    - When user enters N (e.g. 3), after each squad reaches threshold matches (~45),
+      it FIRST stops the old running squad cleanly, THEN spawns the next fresh squad!
+    """
+    gid = str(base_cfg.get("clan_id") or base_cfg.get("_fallback_id") or "").strip()
+    gname = base_cfg.get("guild_name") or "ELITE X"
+    region = base_cfg.get("region", "IND")
+    total_cycles = max(1, min(50, int(base_cfg.get("rotation_count") or 1)))
+    match_threshold = max(10, min(100, int(base_cfg.get("rotation_threshold") or 45)))
+
+    entry = _ensure_guild_entry(gid, gname, region)
+    entry["rotation_total"] = total_cycles
+    entry["rotation_current"] = 1
+    entry["rotation_threshold"] = match_threshold
+    entry["rotation_active"] = (total_cycles > 1)
+    entry["accumulated_matches"] = 0
+    entry["status"] = "preparing"
+
+    try:
+        for cycle in range(1, total_cycles + 1):
+            if entry.get("status") == "stopped":
+                print_warning(f"🛑 Guild '{gname}' ({gid}) stopped — halting rotation at cycle {cycle}/{total_cycles}.")
+                return
+
+            entry["rotation_current"] = cycle
+            entry["updated_at"] = time.time()
+
+            # IMPORTANT: Before creating cycle 2..N, STOP old running squad first!
+            if cycle > 1:
+                prev_matches = _get_guild_current_squad_matches(gid)
+                entry["accumulated_matches"] = int(entry.get("accumulated_matches", 0)) + prev_matches
+                stopped_old = _stop_guild_workers_only(gid)
+                print_warning(
+                    f"🔄 [ROTATION {cycle}/{total_cycles}] Stopped old squad ({stopped_old} bots, +{prev_matches} matches) for '{gname}' ({gid}) — spawning fresh squad..."
+                )
+                await asyncio.sleep(1.5)
+                if entry.get("status") == "stopped":
+                    return
+
+            # Run exact working _handle_setup_task for this cycle
+            cycle_cfg = dict(base_cfg)
+            await _handle_setup_task(cycle_cfg)
+
+            if entry.get("status") in ("stopped", "error"):
+                return
+
+            # If this is the last (or only) cycle, leave squad running normally!
+            if cycle >= total_cycles:
+                entry["rotation_active"] = False
+                if total_cycles > 1:
+                    print_success(f"✅ [ROTATION COMPLETE] All {total_cycles}/{total_cycles} fresh squads launched for '{gname}' ({gid}).")
+                return
+
+            # Wait until current squad reaches match_threshold (e.g. 45 matches) or stalls before rotating
+            print_info(f"⏳ [ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — will rotate to fresh squad after {match_threshold} matches...")
+            last_mp = _get_guild_current_squad_matches(gid)
+            last_progress_ts = time.time()
+            while True:
+                await asyncio.sleep(5.0)
+                if entry.get("status") == "stopped":
+                    return
+                cur_mp = _get_guild_current_squad_matches(gid)
+                if cur_mp > last_mp:
+                    last_mp = cur_mp
+                    last_progress_ts = time.time()
+                alive_now = sum(
+                    1 for u in entry.get("bot_uids", [])
+                    if u in bot_state.account_workers and not bot_state.account_workers[u].done()
+                )
+                if cur_mp >= match_threshold:
+                    print_info(f"🎯 [ROTATION {cycle}/{total_cycles}] Reached {cur_mp}/{match_threshold} matches — rotating to next fresh squad!")
+                    break
+                if alive_now == 0 and (time.time() - last_progress_ts) >= 20.0:
+                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] All bots in current squad stopped — rotating to fresh squad!")
+                    break
+                if cur_mp > 0 and (time.time() - last_progress_ts) >= 360.0:
+                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] Squad stalled at {cur_mp} matches for 6m — rotating to fresh squad!")
+                    break
+    except asyncio.CancelledError:
+        pass
+    finally:
+        if gid in _active_guilds:
+            _active_guilds[gid]["rotation_active"] = False
+        _rotation_tasks.pop(gid, None)
 
 
 # ==================== WEB APPLICATION INITIALIZATION ====================
@@ -3604,6 +3744,22 @@ async def api_setup_config(request):
     else:
         custom_bio = None
 
+    raw_rot = str(data.get("rotation_count", "") or "").strip()
+    if raw_rot == "":
+        rotation_count = 1
+    else:
+        if not raw_rot.isdigit() or int(raw_rot) < 1 or int(raw_rot) > 50:
+            return aiohttp.web.json_response(
+                {"ok": False, "error": "Fresh Squad Rotation must be empty (1 run) or a number between 1 and 50."},
+                status=400,
+            )
+        rotation_count = int(raw_rot)
+
+    try:
+        rotation_threshold = max(10, min(100, int(data.get("rotation_threshold") or 45)))
+    except Exception:
+        rotation_threshold = 45
+
     cfg = {
         "launch_mode": mode,
         "region": region,
@@ -3611,15 +3767,28 @@ async def api_setup_config(request):
         "guild_name": gname,
         "name_prefix": name_prefix,
         "custom_bio": custom_bio,
+        "rotation_count": rotation_count,
+        "rotation_threshold": rotation_threshold,
         "_fallback_id": f"_noguild_{int(time.time()*10)%100000}",
     }
 
-    asyncio.create_task(_handle_setup_task(cfg))
+    target_gid = cfg["clan_id"] or cfg["_fallback_id"]
+    # If user re-launches same guild while an older squad/rotation is active, stop old squad first!
+    if target_gid in _rotation_tasks and not _rotation_tasks[target_gid].done():
+        _rotation_tasks[target_gid].cancel()
+    if target_gid in _active_guilds and _active_guilds[target_gid].get("bot_uids"):
+        _stop_guild_workers_only(target_gid)
+
+    rtask = asyncio.create_task(_run_guild_rotation_controller(cfg))
+    _rotation_tasks[target_gid] = rtask
+
+    rot_note = f" ({rotation_count}x fresh squad rotation)" if rotation_count > 1 else ""
     return aiohttp.web.json_response({
         "ok": True,
-        "message": f"Guild '{gname}' queued — workflow starting.",
-        "guild_id": cfg["clan_id"] or cfg["_fallback_id"],
+        "message": f"Guild '{gname}' queued{rot_note} — workflow starting.",
+        "guild_id": target_gid,
         "guild_name": gname,
+        "rotation_count": rotation_count,
     })
 
 
@@ -3658,7 +3827,8 @@ async def api_guilds_list(request):
                 "worker_running": running,
             })
 
-        matches_played = sum(squad_matches.values()) if squad_matches else 0
+        cur_sq_matches = sum(squad_matches.values()) if squad_matches else 0
+        matches_played = int(entry.get("accumulated_matches", 0) or 0) + cur_sq_matches
         active_matches = sum(squad_active.values()) if squad_active else 0
         total_active_bots += alive
         total_matches_all += matches_played
@@ -3678,6 +3848,10 @@ async def api_guilds_list(request):
             "status": entry["status"],
             "guest_name": entry.get("guest_name", ""),
             "guest_bio": entry.get("guest_bio", ""),
+            "rotation_total": int(entry.get("rotation_total", 1) or 1),
+            "rotation_current": int(entry.get("rotation_current", 1) or 1),
+            "rotation_active": bool(entry.get("rotation_active", False)),
+            "rotation_threshold": int(entry.get("rotation_threshold", 45) or 45),
             "total_bots": len(entry["bot_uids"]),
             "alive_bots": alive,
             "active_matches": active_matches,
@@ -3715,8 +3889,12 @@ async def api_guild_stop(request):
     if not gid or gid not in _active_guilds:
         return aiohttp.web.json_response({"ok": False, "error": "Guild not found"})
 
+    rt = _rotation_tasks.pop(gid, None)
+    if rt and not rt.done():
+        rt.cancel()
     entry = _active_guilds[gid]
     entry["status"] = "stopped"
+    entry["rotation_active"] = False
     entry["updated_at"] = time.time()
 
     stopped = 0
@@ -3740,6 +3918,10 @@ async def api_guild_stop(request):
 
 
 async def api_guild_stop_all(request):
+    for _rgid, _rt in list(_rotation_tasks.items()):
+        if _rt and not _rt.done():
+            _rt.cancel()
+    _rotation_tasks.clear()
     total_stopped = 0
     stopped_guilds = 0
     for gid, entry in list(_active_guilds.items()):
