@@ -2,9 +2,6 @@
 # -*- coding: utf-8 -*-
 """
 SRK Guild Glory Web Wrapper for MIDx Compiled Android Engine (l.zip)
-- Preserves all 29 compiled .cpython-313-aarch64-linux-android.so modules untouched (manifest.json verified)
-- Serves multiggv7 templates/index.html untouched
-- Bridges /api/setup-config, /api/guilds, /api/guild/stop, /api/guild/stop_all, /api/terminal-logs
 """
 import asyncio
 import json
@@ -19,6 +16,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
+os.environ.setdefault("PYTHONUNBUFFERED", "1")
 
 ROOT = Path(__file__).resolve().parent
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -30,9 +28,7 @@ WEB_PORT = int(os.environ.get("PORT", os.environ.get("WEB_PORT", "20000")))
 TEMPLATES_DIR = ROOT / "templates"
 ACCOUNTS_FILE = ROOT / "accounts.json"
 GLORY_FILE = ROOT / "glory.json"
-CLAN_HISTORY_FILE = ROOT / "clan_history.json"
 
-# Terminal log ring buffer
 _log_lines = []
 _log_seq = 0
 _log_lock = threading.Lock()
@@ -54,8 +50,8 @@ def _push_log(msg: str):
     with _log_lock:
         _log_seq += 1
         _log_lines.append({"seq": _log_seq, "time": _ist_time(), "message": clean})
-        if len(_log_lines) > 1000:
-            del _log_lines[:-1000]
+        if len(_log_lines) > 600:
+            del _log_lines[:-600]
     try:
         sys.__stdout__.write(f"[{_ist_time()} IST] {clean}\n")
         sys.__stdout__.flush()
@@ -97,21 +93,47 @@ def _load_json(path: Path, default):
 
 def _save_json(path: Path, data):
     try:
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.makedirs(path.parent, exist_ok=True)
+        path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
 
 
-# Active Guild & Subprocess Tracker
+def _set_match_priority():
+    try:
+        if hasattr(os, "nice"):
+            os.nice(-4)
+    except Exception:
+        pass
+
+
 _active_guilds: dict = {}
 _guild_procs: dict = {}
 _rotation_tasks: dict = {}
+_current_squad_accounts: dict = {}
+_total_glory_mem: int = 0
 _start_time = time.time()
 
 
-def _load_accounts_list() -> list:
-    raw = _load_json(ACCOUNTS_FILE, [])
-    return raw if isinstance(raw, list) else []
+def _sync_current_squad_disk():
+    flat = []
+    for gid, entry in _active_guilds.items():
+        if entry.get("status") != "stopped":
+            accs = _current_squad_accounts.get(gid) or []
+            flat.extend(accs[-4:])
+    if flat:
+        _save_json(ACCOUNTS_FILE, flat[-4:])
+    else:
+        try:
+            if ACCOUNTS_FILE.exists():
+                ACCOUNTS_FILE.unlink()
+        except Exception:
+            _save_json(ACCOUNTS_FILE, [])
+
+
+def _clear_guild_saved_accounts(gid: str):
+    _current_squad_accounts.pop(gid, None)
+    _sync_current_squad_disk()
 
 
 def _ensure_guild(gid: str, name: str, region: str) -> dict:
@@ -147,7 +169,7 @@ def _stop_guild_procs_only(gid: str) -> int:
             try:
                 p.terminate()
                 try:
-                    p.wait(timeout=2.0)
+                    p.wait(timeout=1.5)
                 except Exception:
                     p.kill()
                 stopped += 1
@@ -162,29 +184,36 @@ def _stop_guild_procs_only(gid: str) -> int:
     return stopped
 
 
+def _record_glory_and_match(gid: str, glory_delta: int = 1, match_delta: int = 1):
+    global _total_glory_mem
+    entry = _active_guilds.get(gid)
+    if entry:
+        entry["active_matches"] = max(0, int(entry.get("active_matches", 0)) - match_delta)
+        entry["current_matches"] = int(entry.get("current_matches", 0)) + match_delta
+        entry["glory_earned"] = int(entry.get("glory_earned", 0)) + glory_delta
+        entry["updated_at"] = time.time()
+    _total_glory_mem += glory_delta
+    _save_json(GLORY_FILE, {"glory": _total_glory_mem, "updated_at": _ist_full()})
+
+
 def _parse_engine_line(gid: str, line: str):
     entry = _active_guilds.get(gid)
     if not entry:
         return
     up = line.upper()
-    # Track match start / end / glory from compiled engine stdout
-    if "MATCH FOUND" in up or "JOINED MATCH" in up or "STARTING MATCH" in up:
+    if any(k in up for k in ("MATCH FOUND", "JOINED MATCH", "STARTING MATCH", "IN_MATCH")):
         entry["active_matches"] = min(4, int(entry.get("active_matches", 0)) + 1)
-    elif any(k in up for k in ("END CMD=", "FINISHED NATURALLY", "MATCH DONE", "MATCH COMPLETE", "GLORY +")):
-        entry["active_matches"] = max(0, int(entry.get("active_matches", 0)) - 1)
-        entry["current_matches"] = int(entry.get("current_matches", 0)) + 1
-        entry["glory_earned"] = int(entry.get("glory_earned", 0)) + 1
-        cur_g = int(_load_json(GLORY_FILE, {"glory": 0}).get("glory", 0))
-        _save_json(GLORY_FILE, {"glory": cur_g + 1, "updated_at": _ist_full()})
+    elif any(k in up for k in ("END CMD=", "FINISHED NATURALLY", "MATCH DONE", "MATCH COMPLETE", "GLORY +", "GLORY:")):
+        _record_glory_and_match(gid, glory_delta=1, match_delta=1)
 
     for uid in entry.get("bot_uids", []):
         if uid in line:
             bm = entry["bot_meta"].setdefault(uid, {"status": "ONLINE", "matches": 0})
-            if "IN_MATCH" in up or "MATCH FOUND" in up:
+            if "IN_MATCH" in up or "MATCH FOUND" in up or "STARTING MATCH" in up:
                 bm["status"] = "IN_MATCH"
             elif "SEARCH" in up:
                 bm["status"] = "SEARCHING"
-            elif "END CMD=" in up or "MATCH DONE" in up or "GLORY +" in up:
+            elif any(k in up for k in ("END CMD=", "MATCH DONE", "MATCH COMPLETE", "GLORY +")):
                 bm["status"] = "ONLINE"
                 bm["matches"] = int(bm.get("matches", 0)) + 1
             elif "BAN" in up:
@@ -193,8 +222,79 @@ def _parse_engine_line(gid: str, line: str):
                 bm["status"] = "RECONNECTING"
 
 
+async def _start_worker_squad_for_guild(gid: str, gname: str, region: str, squad_accounts: list, is_reload: bool = False):
+    entry = _ensure_guild(gid, gname, region)
+    cur_4 = [dict(a) for a in squad_accounts[-4:] if a.get("uid") and a.get("password")]
+    if not cur_4:
+        _push_log(f"[ERROR] No valid squad accounts available for '{gname}' ({gid}).")
+        entry["status"] = "error"
+        return
+
+    _current_squad_accounts[gid] = cur_4
+    _sync_current_squad_disk()
+
+    batch_id = int(time.time() * 10) % 100000
+    entry["batches"].append(batch_id)
+    if not is_reload:
+        entry["current_matches"] = 0
+    entry["bot_uids"].clear()
+    entry["bot_meta"].clear()
+
+    procs_list = _guild_procs.setdefault(gid, [])
+    sq_gid = f"guild_{gid}_{batch_id}_1"
+    payload = {
+        "guild_id": gid,
+        "clan_id": gid,
+        "group_id": sq_gid,
+        "region": region,
+        "accounts": cur_4,
+    }
+
+    for a in cur_4:
+        u = str(a.get("uid"))
+        entry["bot_uids"].append(u)
+        entry["bot_meta"][u] = {
+            "uid": str(a.get("account_id") or u),
+            "auth_uid": u,
+            "nickname": str(a.get("name") or f"Bot-{u[-4:]}"),
+            "status": "IN_MATCH",
+            "matches": 0,
+        }
+
+    def _spawn_and_stream(pl=payload):
+        p = subprocess.Popen(
+            [sys.executable, str(ROOT / "br_worker.py")],
+            cwd=str(ROOT),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            preexec_fn=_set_match_priority if os.name == "posix" else None,
+        )
+        procs_list.append(p)
+        try:
+            p.stdin.write(json.dumps(pl) + "\n")
+            p.stdin.flush()
+            p.stdin.close()
+        except Exception:
+            pass
+        for ln in p.stdout:
+            _push_log(ln)
+            _parse_engine_line(gid, ln)
+        p.wait()
+
+    asyncio.create_task(asyncio.to_thread(_spawn_and_stream))
+    await asyncio.sleep(0.2)
+
+    if entry.get("status") != "stopped":
+        entry["status"] = "running"
+    entry["updated_at"] = time.time()
+    tag = "RELOADED" if is_reload else "SQUAD LIVE"
+    _push_log(f"[{tag}] Guild '{gname}' ({gid}) active with {len(cur_4)} bot(s) — focus directed to match loop.")
+
+
 async def _launch_compiled_squad_batch(cfg: dict):
-    """Generates fresh guest accounts via compiled l.zip engine & launches compiled BR workers."""
     gid = cfg["clan_id"]
     gname = cfg.get("guild_name") or f"Guild {gid}"
     region = cfg.get("region", "IND")
@@ -211,117 +311,59 @@ async def _launch_compiled_squad_batch(cfg: dict):
     entry["updated_at"] = time.time()
 
     if mode == "3":
-        accs = [a for a in _load_accounts_list() if a.get("uid") and a.get("password")]
-        if not accs:
-            _push_log(f"[ERROR] No saved accounts found in accounts.json for {gname} ({gid})")
+        existing = _current_squad_accounts.get(gid) or _load_json(ACCOUNTS_FILE, [])
+        selected = [a for a in (existing if isinstance(existing, list) else []) if a.get("uid") and a.get("password")][-4:]
+        if not selected:
+            _push_log(f"[ERROR] No active squad accounts found to load for '{gname}' ({gid}).")
             entry["status"] = "error"
             return
-        selected = accs[-4:]
-        _push_log(f"[SAVED] Loaded {len(selected)} saved account(s) for {gname} ({gid})")
-    else:
-        before_uids = {str(a.get("uid")) for a in _load_accounts_list() if a.get("uid")}
-        _push_log(f"[GEN] Generating {count} verified {region} guest account(s) via compiled l.zip engine...")
+        await _start_worker_squad_for_guild(gid, gname, region, selected, is_reload=True)
+        return
 
-        # Drive generate_accounts.py non-interactively via stdin answers
-        answers = f"{count}\n{region}\n{gid}\n"
-        if cfg.get("name_prefix"):
-            answers += f"{cfg['name_prefix']}\n"
-        if cfg.get("custom_bio"):
-            answers += f"{cfg['custom_bio']}\n"
+    before_uids = {str(a.get("uid")) for a in _load_json(ACCOUNTS_FILE, []) if isinstance(_load_json(ACCOUNTS_FILE, []), list) and a.get("uid")}
+    _push_log(f"[GEN] Generating {count} {region} guest account(s)...")
 
-        def _run_gen():
-            proc = subprocess.Popen(
-                [sys.executable, str(ROOT / "generate_accounts.py")],
-                cwd=str(ROOT),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
-            try:
-                proc.stdin.write(answers)
-                proc.stdin.flush()
-                proc.stdin.close()
-            except Exception:
-                pass
-            for ln in proc.stdout:
-                _push_log(ln)
-            proc.wait()
+    answers = f"{count}\n{region}\n{gid}\n"
+    if cfg.get("name_prefix"):
+        answers += f"{cfg['name_prefix']}\n"
+    if cfg.get("custom_bio"):
+        answers += f"{cfg['custom_bio']}\n"
 
-        await asyncio.to_thread(_run_gen)
-        if entry.get("status") == "stopped":
-            return
+    def _run_gen():
+        proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "generate_accounts.py")],
+            cwd=str(ROOT),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        try:
+            proc.stdin.write(answers)
+            proc.stdin.flush()
+            proc.stdin.close()
+        except Exception:
+            pass
+        for ln in proc.stdout:
+            _push_log(ln)
+        proc.wait()
 
-        all_after = _load_accounts_list()
-        selected = [a for a in all_after if str(a.get("uid")) not in before_uids and a.get("uid") and a.get("password")]
-        if not selected:
-            selected = [a for a in all_after if str(a.get("clan_id") or "") == gid and a.get("uid") and a.get("password")][-count:]
-        if not selected:
-            _push_log(f"[ERROR] Guest account generation returned 0 accounts for {gname} ({gid}).")
-            entry["status"] = "error"
-            return
+    await asyncio.to_thread(_run_gen)
+    if entry.get("status") == "stopped":
+        return
 
-    batch_id = int(time.time() * 10) % 100000
-    entry["batches"].append(batch_id)
-    entry["current_matches"] = 0
+    raw_after = _load_json(ACCOUNTS_FILE, [])
+    all_after = raw_after if isinstance(raw_after, list) else []
+    selected = [a for a in all_after if str(a.get("uid")) not in before_uids and a.get("uid") and a.get("password")]
+    if not selected:
+        selected = [a for a in all_after if a.get("uid") and a.get("password")][-4:]
+    if not selected:
+        _push_log(f"[ERROR] Guest generation returned 0 accounts for '{gname}' ({gid}).")
+        entry["status"] = "error"
+        return
 
-    # Spawn compiled br_worker.py processes in 4-bot squads
-    squads = [selected[i:i + 4] for i in range(0, len(selected), 4)]
-    procs_list = _guild_procs.setdefault(gid, [])
-
-    for sq_idx, squad in enumerate(squads, 1):
-        if entry.get("status") == "stopped":
-            return
-        sq_gid = f"guild_{gid}_{batch_id}_{sq_idx}"
-        payload = {
-            "guild_id": gid,
-            "clan_id": gid,
-            "group_id": sq_gid,
-            "region": region,
-            "accounts": squad,
-        }
-        for a in squad:
-            u = str(a.get("uid"))
-            if u not in entry["bot_uids"]:
-                entry["bot_uids"].append(u)
-            entry["bot_meta"][u] = {
-                "uid": str(a.get("account_id") or u),
-                "auth_uid": u,
-                "nickname": str(a.get("name") or f"Bot-{u[-4:]}"),
-                "status": "CONNECTING",
-                "matches": 0,
-            }
-
-        def _spawn_and_stream(pl=payload):
-            p = subprocess.Popen(
-                [sys.executable, str(ROOT / "br_worker.py")],
-                cwd=str(ROOT),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-            )
-            procs_list.append(p)
-            try:
-                p.stdin.write(json.dumps(pl) + "\n")
-                p.stdin.flush()
-                p.stdin.close()
-            except Exception:
-                pass
-            for ln in p.stdout:
-                _push_log(ln)
-                _parse_engine_line(gid, ln)
-            p.wait()
-
-        asyncio.create_task(asyncio.to_thread(_spawn_and_stream))
-        await asyncio.sleep(0.35)
-
-    if entry.get("status") != "stopped":
-        entry["status"] = "running"
-    entry["updated_at"] = time.time()
-    _push_log(f"[SQUAD LIVE] Guild '{gname}' ({gid}) running with {len(selected)} bot(s) across {len(squads)} squad(s)")
+    await _start_worker_squad_for_guild(gid, gname, region, selected[-4:], is_reload=False)
 
 
 async def _run_guild_rotation(base_cfg: dict):
@@ -329,10 +371,10 @@ async def _run_guild_rotation(base_cfg: dict):
     gname = base_cfg.get("guild_name") or f"Guild {gid}"
     region = base_cfg.get("region", "IND")
     total_cycles = max(1, min(50, int(base_cfg.get("rotation_count") or 1)))
-    idle_sec = 300  # 5 minutes unchanged in-match & played-match trigger
+    idle_sec = 300
 
+    entry = _ensure_guild(gid, gname, region)
     if total_cycles <= 1:
-        entry = _ensure_guild(gid, gname, region)
         entry["rotation_total"] = 1
         entry["rotation_current"] = 1
         entry["rotation_active"] = False
@@ -342,7 +384,6 @@ async def _run_guild_rotation(base_cfg: dict):
             _rotation_tasks.pop(gid, None)
         return
 
-    entry = _ensure_guild(gid, gname, region)
     entry["rotation_total"] = total_cycles
     entry["rotation_current"] = 1
     entry["rotation_active"] = True
@@ -359,8 +400,9 @@ async def _run_guild_rotation(base_cfg: dict):
                 prev_m = int(entry.get("current_matches", 0))
                 entry["accumulated_matches"] = int(entry.get("accumulated_matches", 0)) + prev_m
                 stopped_old = _stop_guild_procs_only(gid)
+                _clear_guild_saved_accounts(gid)
                 _push_log(f"[ROTATION {cycle}/{total_cycles}] Stopped old squad ({stopped_old} worker(s), +{prev_m} matches) — launching fresh squad...")
-                await asyncio.sleep(1.5)
+                await asyncio.sleep(1.2)
                 if entry.get("status") == "stopped":
                     return
 
@@ -370,7 +412,7 @@ async def _run_guild_rotation(base_cfg: dict):
 
             if cycle >= total_cycles:
                 entry["rotation_active"] = False
-                _push_log(f"[ROTATION COMPLETE] All {total_cycles}/{total_cycles} fresh squads launched for '{gname}' ({gid}).")
+                _push_log(f"[ROTATION COMPLETE] All {total_cycles}/{total_cycles} squads launched for '{gname}' ({gid}).")
                 return
 
             _push_log(f"[ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — unlimited matches until 5m with no in-match or played-match change...")
@@ -390,7 +432,7 @@ async def _run_guild_rotation(base_cfg: dict):
                     _push_log(f"[ROTATION {cycle}/{total_cycles}] No in-match or played-match change for 5m — rotating to fresh squad...")
                     break
                 if alive_p == 0 and stalled >= 20.0:
-                    _push_log(f"[ROTATION {cycle}/{total_cycles}] Squad workers exited — rotating to fresh squad...")
+                    _push_log(f"[ROTATION {cycle}/{total_cycles}] Squad finished — rotating to fresh squad...")
                     break
     except asyncio.CancelledError:
         pass
@@ -400,7 +442,6 @@ async def _run_guild_rotation(base_cfg: dict):
         _rotation_tasks.pop(gid, None)
 
 
-# ==================== HTTP / AIOHTTP WEB APP ====================
 import aiohttp.web
 
 
@@ -440,10 +481,9 @@ async def api_setup_config(request):
     else:
         name_prefix = None
 
-    if custom_bio:
-        if len(custom_bio) > 50:
-            return aiohttp.web.json_response({"ok": False, "error": f"Custom Bio is {len(custom_bio)} chars (max 50)."}, status=400)
-    else:
+    if custom_bio and len(custom_bio) > 50:
+        return aiohttp.web.json_response({"ok": False, "error": f"Custom Bio is {len(custom_bio)} chars (max 50)."}, status=400)
+    if not custom_bio:
         custom_bio = None
 
     raw_rot = str(data.get("rotation_count", "") or "").strip()
@@ -458,6 +498,7 @@ async def api_setup_config(request):
         _rotation_tasks[guild].cancel()
     if guild in _active_guilds and _guild_procs.get(guild):
         _stop_guild_procs_only(guild)
+        _clear_guild_saved_accounts(guild)
 
     cfg = {
         "launch_mode": mode,
@@ -473,10 +514,38 @@ async def api_setup_config(request):
     rot_note = f" ({rotation_count}x fresh squad rotation)" if rotation_count > 1 else ""
     return aiohttp.web.json_response({
         "ok": True,
-        "message": f"Guild '{gname}' queued{rot_note} — compiled engine starting.",
+        "message": f"Guild '{gname}' queued{rot_note} — active squad starting.",
         "guild_id": guild,
         "guild_name": gname,
         "rotation_count": rotation_count,
+    })
+
+
+async def api_guild_reload_existing(request):
+    try:
+        body = await request.json()
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
+    gid = str(body.get("guild_id", "")).strip()
+    entry = _active_guilds.get(gid)
+    if not gid or not entry:
+        return aiohttp.web.json_response({"ok": False, "error": "Guild not found."}, status=404)
+
+    accs = _current_squad_accounts.get(gid) or _load_json(ACCOUNTS_FILE, [])
+    valid_accs = [a for a in (accs if isinstance(accs, list) else []) if a.get("uid") and a.get("password")][-4:]
+    if not valid_accs:
+        return aiohttp.web.json_response({"ok": False, "error": "No existing squad accounts saved for this guild."}, status=400)
+
+    if gid in _rotation_tasks and not _rotation_tasks[gid].done():
+        _rotation_tasks[gid].cancel()
+    _stop_guild_procs_only(gid)
+
+    await _start_worker_squad_for_guild(gid, entry["guild_name"], entry["region"], valid_accs, is_reload=True)
+    return aiohttp.web.json_response({
+        "ok": True,
+        "message": f"Loaded {len(valid_accs)} existing account(s) again for '{entry['guild_name']}'.",
+        "guild_id": gid,
+        "loaded": len(valid_accs),
     })
 
 
@@ -484,12 +553,20 @@ async def api_guilds_list(request):
     out = []
     total_active_bots = 0
     total_matches_all = 0
-    for gid, entry in _active_guilds.items():
+    for gid, entry in list(_active_guilds.items()):
         procs = _guild_procs.get(gid, [])
         running_procs = sum(1 for p in procs if p and p.poll() is None)
-        alive_bots = len(entry["bot_uids"]) if (running_procs > 0 and entry.get("status") == "running") else 0
-        total_active_bots += alive_bots
+        configured_bots = len(entry["bot_uids"])
+        if entry.get("status") == "stopped":
+            alive_bots = 0
+        elif running_procs > 0:
+            alive_bots = max(running_procs * 4, configured_bots) if configured_bots > 0 else running_procs * 4
+        elif entry.get("status") == "running" and configured_bots > 0:
+            alive_bots = configured_bots
+        else:
+            alive_bots = 0
 
+        total_active_bots += alive_bots
         matches_played = int(entry.get("accumulated_matches", 0)) + int(entry.get("current_matches", 0))
         total_matches_all += matches_played
 
@@ -500,10 +577,11 @@ async def api_guilds_list(request):
                 "uid": str(bm.get("uid") or u),
                 "auth_uid": str(u),
                 "nickname": str(bm.get("nickname") or f"Bot-{u[-4:]}"),
-                "status": str(bm.get("status") or ("ONLINE" if alive_bots > 0 else "OFFLINE")),
+                "status": str(bm.get("status") or ("IN_MATCH" if alive_bots > 0 else "OFFLINE")),
                 "matches_played": int(bm.get("matches", 0)),
             })
 
+        glory_val_guild = int(entry.get("glory_earned", 0))
         out.append({
             "guild_id": entry["guild_id"],
             "guild_name": entry["guild_name"],
@@ -514,12 +592,12 @@ async def api_guilds_list(request):
             "rotation_total": int(entry.get("rotation_total", 1)),
             "rotation_current": int(entry.get("rotation_current", 1)),
             "rotation_active": bool(entry.get("rotation_active", False)),
-            "total_bots": len(entry["bot_uids"]),
+            "total_bots": max(configured_bots, alive_bots),
             "alive_bots": alive_bots,
             "active_matches": int(entry.get("active_matches", 0)),
             "matches_played": matches_played,
-            "total_glory": int(entry.get("glory_earned", 0)),
-            "gained_glory": int(entry.get("glory_earned", 0)),
+            "total_glory": glory_val_guild,
+            "gained_glory": glory_val_guild,
             "bots": bots_live,
             "created_at": entry["created_at"],
             "updated_at": entry["updated_at"],
@@ -527,14 +605,13 @@ async def api_guilds_list(request):
 
     out.sort(key=lambda x: (x.get("status") == "stopped", -(x.get("created_at") or 0)))
     active_count = sum(1 for g in out if g.get("status") != "stopped")
-    glory_val = int(_load_json(GLORY_FILE, {"glory": 0}).get("glory", 0))
     return aiohttp.web.json_response({
         "ok": True,
         "guilds": out,
         "total_guilds": active_count,
         "total_active_bots": total_active_bots,
         "total_matches": total_matches_all,
-        "total_glory": glory_val,
+        "total_glory": _total_glory_mem,
         "uptime": max(1, int(time.time() - _start_time)),
         "server_time": _ist_full(),
     })
@@ -556,9 +633,10 @@ async def api_guild_stop(request):
     entry["status"] = "stopped"
     entry["rotation_active"] = False
     stopped = _stop_guild_procs_only(gid)
+    _clear_guild_saved_accounts(gid)
     if body.get("remove", True):
         _active_guilds.pop(gid, None)
-    _push_log(f"[STOPPED] Guild '{entry['guild_name']}' ({gid}) stopped — {stopped} worker process(es) terminated.")
+    _push_log(f"[STOPPED] Guild '{entry['guild_name']}' ({gid}) stopped & saved squad credentials deleted.")
     return aiohttp.web.json_response({"ok": True, "stopped": stopped, "guild_id": gid})
 
 
@@ -574,7 +652,9 @@ async def api_guild_stop_all(request):
         stopped_guilds += 1
         total_stopped += _stop_guild_procs_only(gid)
     _active_guilds.clear()
-    _push_log(f"[STOP ALL] Stopped {stopped_guilds} guild(s) / {total_stopped} worker process(es).")
+    _current_squad_accounts.clear()
+    _sync_current_squad_disk()
+    _push_log(f"[STOP ALL] Stopped {stopped_guilds} guild(s) & deleted all saved squad credentials.")
     return aiohttp.web.json_response({"ok": True, "stopped_guilds": stopped_guilds, "stopped_bots": total_stopped})
 
 
@@ -606,6 +686,7 @@ def create_app() -> aiohttp.web.Application:
     app.router.add_get("/health", api_health)
     app.router.add_get("/api/ping", api_health)
     app.router.add_post("/api/setup-config", api_setup_config)
+    app.router.add_post("/api/guild/reload-existing", api_guild_reload_existing)
     app.router.add_get("/api/guilds", api_guilds_list)
     app.router.add_post("/api/guild/stop", api_guild_stop)
     app.router.add_post("/api/guild/stop_all", api_guild_stop_all)
@@ -646,6 +727,8 @@ async def main():
     finally:
         for gid in list(_active_guilds.keys()):
             _stop_guild_procs_only(gid)
+        _current_squad_accounts.clear()
+        _sync_current_squad_disk()
         await runner.cleanup()
 
 

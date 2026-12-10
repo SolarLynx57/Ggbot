@@ -1028,6 +1028,20 @@
       }
       .kpi-card, .guild-card, .cube-emblem { transform: none !important; }
     }
+  
+      .input, .select, .textarea, button, .seg-btn {
+        pointer-events: auto !important;
+        touch-action: manipulation;
+      }
+      .modal-backdrop:not(.open) {
+        display: none !important;
+        pointer-events: none !important;
+      }
+      .modal-backdrop.open {
+        display: flex !important;
+        pointer-events: auto !important;
+      }
+
   </style>
 </head>
 <body>
@@ -1997,14 +2011,25 @@
                   ${rotChip}
                 </div>
               </div>
-              <button
-                type="button"
-                class="btn btn-danger btn-sm"
-                data-delete-guild="${escapeHtml(g.guild_id)}"
-                data-delete-name="${escapeHtml(g.guild_name || g.guild_id)}"
-              >
-                Delete Guild
-              </button>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  data-reload-guild="${escapeHtml(g.guild_id)}"
+                  title="Load Existing Account Again"
+                  style="border-color:rgba(16,185,129,0.45);color:#34d399;background:rgba(16,185,129,0.08);"
+                >
+                  Load Existing Account Again
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  data-delete-guild="${escapeHtml(g.guild_id)}"
+                  data-delete-name="${escapeHtml(g.guild_name || g.guild_id)}"
+                >
+                  Delete Guild
+                </button>
+              </div>
             </div>
 
             <div class="guild-stats">
@@ -2189,13 +2214,67 @@
         }
       }
 
-      refreshGuildsBtn.addEventListener("click", () => fetchGuildsState(true));
+
+      guildsContainer.addEventListener("click", async (e) => {
+        const reloadBtn = e.target.closest("[data-reload-guild]");
+        if (reloadBtn) {
+          const gid = reloadBtn.getAttribute("data-reload-guild");
+          if (!gid) return;
+          reloadBtn.disabled = true;
+          const prevTxt = reloadBtn.textContent;
+          reloadBtn.textContent = "Loading…";
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 6000);
+            const r = await fetch("/api/guild/reload-existing", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ guild_id: gid }),
+              signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            const d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.error || "Could not load existing accounts");
+            showToast(d.message || "Loaded existing squad accounts!", "success");
+            await fetchGuildsState(false);
+          } catch (err) {
+            showToast(err.name === "AbortError" ? "Timed out — please retry" : (err.message || "Reload failed"), "error");
+          } finally {
+            reloadBtn.disabled = false;
+            reloadBtn.textContent = prevTxt;
+          }
+        }
+      });
+
+            refreshGuildsBtn.addEventListener("click", () => fetchGuildsState(true));
+
+      // Instant background/tab resume resync + freeze recovery
+      let _resumeSyncing = false;
+      async function resumeResync(forceLogs = false) {
+        if (_resumeSyncing) return;
+        _resumeSyncing = true;
+        try {
+          if (launchBtn && launchBtn.disabled && launchBtn.textContent.includes("Launching")) {
+            launchBtn.disabled = false;
+            launchBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Launch Guild Squad</span>`;
+          }
+          await Promise.allSettled([fetchGuildsState(false), pollLogs(forceLogs)]);
+        } finally {
+          _resumeSyncing = false;
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) resumeResync(false);
+      });
+      window.addEventListener("pageshow", () => resumeResync(false));
+      window.addEventListener("focus", () => resumeResync(false));
 
       // Init
       pollLogs(true);
       fetchGuildsState();
-      setInterval(() => pollLogs(false), 1200);
-      setInterval(() => fetchGuildsState(false), 2500);
+      setInterval(() => { if (!document.hidden) pollLogs(false); }, 1400);
+      setInterval(() => { if (!document.hidden) fetchGuildsState(false); }, 2800);
     })();
   </script>
 </body>
