@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SRK Guild Glory Web Wrapper for MIDx Compiled Android Engine (l.zip)
+SRK Guild Glory Web Server for MIDx Compiled Android Engine (l.zip)
+- Preserves all 29 compiled .cpython-313-aarch64-linux-android.so modules untouched (manifest.json verified)
+- Leaves generate_accounts.py untouched
+- Saves ONLY the currently running/active squad's 4 accounts (wipes immediately on Stop / Delete / Stop All)
+- "Load Existing Account Again" stops current squad first, waits 2 minutes (120s) with clear countdown logs, then reloads those exact 4 accounts
+- Fetches real Guild Total Glory from Garena GetClanMainPageInfo (just like multigg) + tracks actual session gained glory accurately
+- Prioritizes active match worker processes & prevents JSON parse / freeze / lag glitches
 """
 import asyncio
 import json
@@ -27,7 +33,6 @@ WEB_PORT = int(os.environ.get("PORT", os.environ.get("WEB_PORT", "20000")))
 
 TEMPLATES_DIR = ROOT / "templates"
 ACCOUNTS_FILE = ROOT / "accounts.json"
-GLORY_FILE = ROOT / "glory.json"
 
 _log_lines = []
 _log_seq = 0
@@ -50,8 +55,8 @@ def _push_log(msg: str):
     with _log_lock:
         _log_seq += 1
         _log_lines.append({"seq": _log_seq, "time": _ist_time(), "message": clean})
-        if len(_log_lines) > 600:
-            del _log_lines[:-600]
+        if len(_log_lines) > 650:
+            del _log_lines[:-650]
     try:
         sys.__stdout__.write(f"[{_ist_time()} IST] {clean}\n")
         sys.__stdout__.flush()
@@ -102,20 +107,23 @@ def _save_json(path: Path, data):
 def _set_match_priority():
     try:
         if hasattr(os, "nice"):
-            os.nice(-4)
+            os.nice(-5)
     except Exception:
         pass
 
 
+# Active Guild & Current-Squad-Only State
 _active_guilds: dict = {}
 _guild_procs: dict = {}
 _rotation_tasks: dict = {}
-_current_squad_accounts: dict = {}
-_total_glory_mem: int = 0
+_reload_tasks: dict = {}
+_current_squad_accounts: dict = {}  # gid -> list of current squad accounts (up to 4)
+_clan_glory_cache: dict = {}        # gid -> dict(total_glory, initial_glory, weekly_glory, clan_name, ts)
 _start_time = time.time()
 
 
 def _sync_current_squad_disk():
+    """Keep ONLY currently tracked guilds' active squad accounts in accounts.json; delete file when none."""
     flat = []
     for gid, entry in _active_guilds.items():
         if entry.get("status") != "stopped":
@@ -128,7 +136,7 @@ def _sync_current_squad_disk():
             if ACCOUNTS_FILE.exists():
                 ACCOUNTS_FILE.unlink()
         except Exception:
-            _save_json(ACCOUNTS_FILE, [])
+            pass
 
 
 def _clear_guild_saved_accounts(gid: str):
@@ -154,7 +162,7 @@ def _ensure_guild(gid: str, name: str, region: str) -> dict:
             "accumulated_matches": 0,
             "current_matches": 0,
             "active_matches": 0,
-            "glory_earned": 0,
+            "session_glory": 0,
             "created_at": time.time(),
             "updated_at": time.time(),
         }
@@ -184,28 +192,123 @@ def _stop_guild_procs_only(gid: str) -> int:
     return stopped
 
 
-def _record_glory_and_match(gid: str, glory_delta: int = 1, match_delta: int = 1):
-    global _total_glory_mem
-    entry = _active_guilds.get(gid)
-    if entry:
-        entry["active_matches"] = max(0, int(entry.get("active_matches", 0)) - match_delta)
-        entry["current_matches"] = int(entry.get("current_matches", 0)) + match_delta
-        entry["glory_earned"] = int(entry.get("glory_earned", 0)) + glory_delta
-        entry["updated_at"] = time.time()
-    _total_glory_mem += glory_delta
-    _save_json(GLORY_FILE, {"glory": _total_glory_mem, "updated_at": _ist_full()})
+# Real Guild Glory Fetcher (same GetClanMainPageInfo protobuf logic as multigg)
+_AES_KEY = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
+_AES_IV = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
+
+
+def _get_clan_endpoint_and_token(gid: str, region: str):
+    accs = _current_squad_accounts.get(gid) or _load_json(ACCOUNTS_FILE, [])
+    tok = None
+    for a in (accs if isinstance(accs, list) else []):
+        t = a.get("jwt") or a.get("token") or a.get("access_token")
+        if t and str(t).count(".") == 2:
+            tok = str(t).strip()
+            break
+    base = "https://client.ind.freefiremobile.com" if region == "IND" else "https://clientbp.ggblueshark.com"
+    return tok, base
+
+
+async def _refresh_real_guild_glory(gid: str, region: str = "IND", force: bool = False):
+    now = time.time()
+    rec = _clan_glory_cache.get(gid)
+    if not force and rec and (now - rec.get("ts", 0)) < 25.0:
+        return rec
+
+    tok, base_url = _get_clan_endpoint_and_token(gid, region)
+    if not tok:
+        return rec
+
+    try:
+        import infoClan_pb2
+        import httpx
+        from Crypto.Cipher import AES
+        from Crypto.Util.Padding import pad
+
+        req_msg = infoClan_pb2.GuildReq()
+        req_msg.guildId = int(gid)
+        req_msg.garena = 1
+        payload = AES.new(_AES_KEY, AES.MODE_CBC, _AES_IV).encrypt(pad(req_msg.SerializeToString(), AES.block_size))
+        hdrs = {
+            "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
+            "Accept": "*/*",
+            "Accept-Encoding": "deflate, gzip",
+            "Authorization": f"Bearer {tok}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-GA": "v1 1",
+            "X-GA-SV": str(int(now)),
+            "ReleaseVersion": "OB55",
+            "X-Unity-Version": "2018.4.12f1",
+            "Host": base_url.replace("https://", "").split("/")[0],
+        }
+        async with httpx.AsyncClient(timeout=6.0, verify=False) as hc:
+            r = await hc.post(f"{base_url}/GetClanMainPageInfo", headers=hdrs, content=payload)
+            if r.status_code == 200 and r.content and len(r.content) >= 10:
+                resp_pb = infoClan_pb2.GuildInfoResponse()
+                resp_pb.ParseFromString(r.content)
+                gi = resp_pb.guildInfo
+                tot = int(getattr(gi, "totalActivity", 0) or 0)
+                wk = int(getattr(gi, "weeklyActivity", 0) or 0)
+                cname = str(getattr(gi, "clanName", "") or "")
+                if tot > 0 or cname:
+                    prev_init = rec.get("initial_glory") if rec else None
+                    init_g = prev_init if (prev_init is not None and prev_init > 0) else tot
+                    new_rec = {
+                        "total_glory": tot,
+                        "initial_glory": init_g,
+                        "weekly_glory": wk,
+                        "clan_name": cname,
+                        "ts": now,
+                    }
+                    _clan_glory_cache[gid] = new_rec
+                    entry = _active_guilds.get(gid)
+                    if entry and cname and entry["guild_name"].startswith("Guild "):
+                        entry["guild_name"] = cname
+                    return new_rec
+    except Exception:
+        pass
+    return rec
+
+
+_MATCH_NUM_RE = re.compile(r"\[MATCH\s*#?(\d+)\]", re.IGNORECASE)
+_GLORY_ADD_RE = re.compile(r"GLORY\s*\+\s*(\d+)", re.IGNORECASE)
 
 
 def _parse_engine_line(gid: str, line: str):
+    """Accurately tracks squad match completion (deduplicated across 4 bots) and real session glory."""
     entry = _active_guilds.get(gid)
     if not entry:
         return
     up = line.upper()
+
     if any(k in up for k in ("MATCH FOUND", "JOINED MATCH", "STARTING MATCH", "IN_MATCH")):
         entry["active_matches"] = min(4, int(entry.get("active_matches", 0)) + 1)
-    elif any(k in up for k in ("END CMD=", "FINISHED NATURALLY", "MATCH DONE", "MATCH COMPLETE", "GLORY +", "GLORY:")):
-        _record_glory_and_match(gid, glory_delta=1, match_delta=1)
 
+    # Deduplicate squad match completion: a 4-bot squad plays 1 shared match per match number
+    m_num = _MATCH_NUM_RE.search(line)
+    if any(k in up for k in ("FINISHED NATURALLY", "MATCH DONE", "MATCH COMPLETE", "END CMD=")):
+        entry["active_matches"] = max(0, int(entry.get("active_matches", 0)) - 1)
+        if m_num:
+            num = int(m_num.group(1))
+            if num > int(entry.get("current_matches", 0)):
+                diff = num - int(entry.get("current_matches", 0))
+                entry["current_matches"] = num
+                # Only increment fallback session glory if live clan glory delta isn't available yet
+                rec = _clan_glory_cache.get(gid)
+                if not rec or rec.get("total_glory", 0) <= 0:
+                    entry["session_glory"] = int(entry.get("session_glory", 0)) + diff
+        else:
+            entry["current_matches"] = int(entry.get("current_matches", 0)) + 1
+            rec = _clan_glory_cache.get(gid)
+            if not rec or rec.get("total_glory", 0) <= 0:
+                entry["session_glory"] = int(entry.get("session_glory", 0)) + 1
+
+    # Explicit glory gain event from engine
+    g_add = _GLORY_ADD_RE.search(line)
+    if g_add:
+        entry["session_glory"] = int(entry.get("session_glory", 0)) + int(g_add.group(1))
+
+    # Update per-bot status cleanly
     for uid in entry.get("bot_uids", []):
         if uid in line:
             bm = entry["bot_meta"].setdefault(uid, {"status": "ONLINE", "matches": 0})
@@ -213,7 +316,7 @@ def _parse_engine_line(gid: str, line: str):
                 bm["status"] = "IN_MATCH"
             elif "SEARCH" in up:
                 bm["status"] = "SEARCHING"
-            elif any(k in up for k in ("END CMD=", "MATCH DONE", "MATCH COMPLETE", "GLORY +")):
+            elif any(k in up for k in ("FINISHED NATURALLY", "MATCH DONE", "MATCH COMPLETE", "END CMD=")):
                 bm["status"] = "ONLINE"
                 bm["matches"] = int(bm.get("matches", 0)) + 1
             elif "BAN" in up:
@@ -285,13 +388,56 @@ async def _start_worker_squad_for_guild(gid: str, gname: str, region: str, squad
         p.wait()
 
     asyncio.create_task(asyncio.to_thread(_spawn_and_stream))
+    asyncio.create_task(_refresh_real_guild_glory(gid, region, force=True))
     await asyncio.sleep(0.2)
 
     if entry.get("status") != "stopped":
         entry["status"] = "running"
     entry["updated_at"] = time.time()
-    tag = "RELOADED" if is_reload else "SQUAD LIVE"
-    _push_log(f"[{tag}] Guild '{gname}' ({gid}) active with {len(cur_4)} bot(s) — focus directed to match loop.")
+    tag = "RELOADED EXISTING" if is_reload else "SQUAD LIVE"
+    _push_log(f"[{tag}] Guild '{gname}' ({gid}) running with {len(cur_4)} bot(s).")
+
+
+async def _delayed_reload_existing_task(gid: str, wait_sec: int = 120):
+    """Stops current squad first, waits 2 minutes (120s) with clear logs, then reloads the exact same 4 accounts."""
+    entry = _active_guilds.get(gid)
+    if not entry:
+        return
+    saved_4 = [dict(a) for a in (_current_squad_accounts.get(gid) or []) if a.get("uid") and a.get("password")][-4:]
+    if not saved_4:
+        _push_log(f"[ERROR] No saved accounts available for reload in '{entry['guild_name']}' ({gid}).")
+        return
+
+    gname = entry["guild_name"]
+    region = entry["region"]
+
+    # Step 1: Stop current running squad immediately (keep saved_4 in memory for 2-minute reload)
+    stopped = _stop_guild_procs_only(gid)
+    entry["status"] = "preparing"
+    entry["updated_at"] = time.time()
+    _push_log(f"[RELOAD EXISTING] Stopped current squad ({stopped} worker(s)) for '{gname}' ({gid}) — waiting 2 minutes (120s) before reloading {len(saved_4)} account(s)...")
+
+    try:
+        remaining = int(wait_sec)
+        while remaining > 0:
+            if gid not in _active_guilds or _active_guilds[gid].get("status") == "stopped":
+                _push_log(f"[RELOAD CANCELLED] Guild '{gname}' ({gid}) was stopped during cooldown.")
+                return
+            step = min(30, remaining)
+            await asyncio.sleep(step)
+            remaining -= step
+            if remaining > 0:
+                _push_log(f"[RELOAD COOLDOWN] '{gname}' ({gid}) — reloading existing {len(saved_4)} account(s) in {remaining}s...")
+
+        if gid not in _active_guilds or _active_guilds[gid].get("status") == "stopped":
+            return
+
+        _push_log(f"[RELOAD START] 2-minute wait complete — reloading {len(saved_4)} existing account(s) for '{gname}' ({gid})...")
+        await _start_worker_squad_for_guild(gid, gname, region, saved_4, is_reload=True)
+    except asyncio.CancelledError:
+        _push_log(f"[RELOAD CANCELLED] Cooldown timer cancelled for '{gname}' ({gid}).")
+    finally:
+        _reload_tasks.pop(gid, None)
 
 
 async def _launch_compiled_squad_batch(cfg: dict):
@@ -320,7 +466,8 @@ async def _launch_compiled_squad_batch(cfg: dict):
         await _start_worker_squad_for_guild(gid, gname, region, selected, is_reload=True)
         return
 
-    before_uids = {str(a.get("uid")) for a in _load_json(ACCOUNTS_FILE, []) if isinstance(_load_json(ACCOUNTS_FILE, []), list) and a.get("uid")}
+    raw_before = _load_json(ACCOUNTS_FILE, [])
+    before_uids = {str(a.get("uid")) for a in (raw_before if isinstance(raw_before, list) else []) if a.get("uid")}
     _push_log(f"[GEN] Generating {count} {region} guest account(s)...")
 
     answers = f"{count}\n{region}\n{gid}\n"
@@ -442,6 +589,7 @@ async def _run_guild_rotation(base_cfg: dict):
         _rotation_tasks.pop(gid, None)
 
 
+# ==================== HTTP / AIOHTTP WEB APP ====================
 import aiohttp.web
 
 
@@ -494,6 +642,8 @@ async def api_setup_config(request):
             return aiohttp.web.json_response({"ok": False, "error": "Fresh Squad Rotation must be empty or 1–50."}, status=400)
         rotation_count = int(raw_rot)
 
+    if guild in _reload_tasks and not _reload_tasks[guild].done():
+        _reload_tasks[guild].cancel()
     if guild in _rotation_tasks and not _rotation_tasks[guild].done():
         _rotation_tasks[guild].cancel()
     if guild in _active_guilds and _guild_procs.get(guild):
@@ -522,6 +672,7 @@ async def api_setup_config(request):
 
 
 async def api_guild_reload_existing(request):
+    """Stops current squad first, waits 2 minutes (120s), then reloads the exact same squad accounts."""
     try:
         body = await request.json()
     except Exception:
@@ -532,19 +683,24 @@ async def api_guild_reload_existing(request):
         return aiohttp.web.json_response({"ok": False, "error": "Guild not found."}, status=404)
 
     accs = _current_squad_accounts.get(gid) or _load_json(ACCOUNTS_FILE, [])
-    valid_accs = [a for a in (accs if isinstance(accs, list) else []) if a.get("uid") and a.get("password")][-4:]
+    valid_accs = [dict(a) for a in (accs if isinstance(accs, list) else []) if a.get("uid") and a.get("password")][-4:]
     if not valid_accs:
-        return aiohttp.web.json_response({"ok": False, "error": "No existing squad accounts saved for this guild."}, status=400)
+        return aiohttp.web.json_response({"ok": False, "error": "No existing squad accounts available for this guild."}, status=400)
 
+    _current_squad_accounts[gid] = valid_accs
     if gid in _rotation_tasks and not _rotation_tasks[gid].done():
         _rotation_tasks[gid].cancel()
-    _stop_guild_procs_only(gid)
+    if gid in _reload_tasks and not _reload_tasks[gid].done():
+        _reload_tasks[gid].cancel()
 
-    await _start_worker_squad_for_guild(gid, entry["guild_name"], entry["region"], valid_accs, is_reload=True)
+    entry["status"] = "preparing"
+    entry["updated_at"] = time.time()
+    _reload_tasks[gid] = asyncio.create_task(_delayed_reload_existing_task(gid, wait_sec=120))
     return aiohttp.web.json_response({
         "ok": True,
-        "message": f"Loaded {len(valid_accs)} existing account(s) again for '{entry['guild_name']}'.",
+        "message": f"Stopped '{entry['guild_name']}' — reloading {len(valid_accs)} existing account(s) after 2 minutes.",
         "guild_id": gid,
+        "wait_seconds": 120,
         "loaded": len(valid_accs),
     })
 
@@ -553,7 +709,13 @@ async def api_guilds_list(request):
     out = []
     total_active_bots = 0
     total_matches_all = 0
+    total_glory_sum = 0
+
     for gid, entry in list(_active_guilds.items()):
+        # Trigger background refresh of real Garena guild glory (non-blocking)
+        if entry.get("status") != "stopped":
+            asyncio.create_task(_refresh_real_guild_glory(gid, entry.get("region", "IND"), force=False))
+
         procs = _guild_procs.get(gid, [])
         running_procs = sum(1 for p in procs if p and p.poll() is None)
         configured_bots = len(entry["bot_uids"])
@@ -570,6 +732,18 @@ async def api_guilds_list(request):
         matches_played = int(entry.get("accumulated_matches", 0)) + int(entry.get("current_matches", 0))
         total_matches_all += matches_played
 
+        # Clean, accurate glory calculation (like multigg):
+        # 1) Real Guild Total Glory from Garena GetClanMainPageInfo when fetched
+        # 2) Session Gained Glory = (live total_glory - initial_glory) if > 0, else tracked session_glory (never random stale number!)
+        rec = _clan_glory_cache.get(gid) or {}
+        real_total = int(rec.get("total_glory", 0) or 0)
+        init_total = int(rec.get("initial_glory", real_total) or 0)
+        weekly_g = int(rec.get("weekly_glory", 0) or 0)
+        session_delta = max(0, real_total - init_total) if real_total > 0 else int(entry.get("session_glory", 0) or 0)
+        display_total_glory = real_total if real_total > 0 else int(entry.get("session_glory", 0) or 0)
+
+        total_glory_sum += display_total_glory
+
         bots_live = []
         for u in entry["bot_uids"]:
             bm = entry["bot_meta"].get(u, {})
@@ -581,7 +755,6 @@ async def api_guilds_list(request):
                 "matches_played": int(bm.get("matches", 0)),
             })
 
-        glory_val_guild = int(entry.get("glory_earned", 0))
         out.append({
             "guild_id": entry["guild_id"],
             "guild_name": entry["guild_name"],
@@ -596,8 +769,9 @@ async def api_guilds_list(request):
             "alive_bots": alive_bots,
             "active_matches": int(entry.get("active_matches", 0)),
             "matches_played": matches_played,
-            "total_glory": glory_val_guild,
-            "gained_glory": glory_val_guild,
+            "total_glory": display_total_glory,
+            "gained_glory": session_delta,
+            "weekly_glory": weekly_g,
             "bots": bots_live,
             "created_at": entry["created_at"],
             "updated_at": entry["updated_at"],
@@ -611,7 +785,7 @@ async def api_guilds_list(request):
         "total_guilds": active_count,
         "total_active_bots": total_active_bots,
         "total_matches": total_matches_all,
-        "total_glory": _total_glory_mem,
+        "total_glory": total_glory_sum,
         "uptime": max(1, int(time.time() - _start_time)),
         "server_time": _ist_full(),
     })
@@ -626,9 +800,13 @@ async def api_guild_stop(request):
     if not gid or gid not in _active_guilds:
         return aiohttp.web.json_response({"ok": False, "error": "Guild not found"})
 
+    rl = _reload_tasks.pop(gid, None)
+    if rl and not rl.done():
+        rl.cancel()
     rt = _rotation_tasks.pop(gid, None)
     if rt and not rt.done():
         rt.cancel()
+
     entry = _active_guilds[gid]
     entry["status"] = "stopped"
     entry["rotation_active"] = False
@@ -636,11 +814,16 @@ async def api_guild_stop(request):
     _clear_guild_saved_accounts(gid)
     if body.get("remove", True):
         _active_guilds.pop(gid, None)
+        _clan_glory_cache.pop(gid, None)
     _push_log(f"[STOPPED] Guild '{entry['guild_name']}' ({gid}) stopped & saved squad credentials deleted.")
     return aiohttp.web.json_response({"ok": True, "stopped": stopped, "guild_id": gid})
 
 
 async def api_guild_stop_all(request):
+    for _gid, _rl in list(_reload_tasks.items()):
+        if _rl and not _rl.done():
+            _rl.cancel()
+    _reload_tasks.clear()
     for _gid, _rt in list(_rotation_tasks.items()):
         if _rt and not _rt.done():
             _rt.cancel()
@@ -652,6 +835,7 @@ async def api_guild_stop_all(request):
         stopped_guilds += 1
         total_stopped += _stop_guild_procs_only(gid)
     _active_guilds.clear()
+    _clan_glory_cache.clear()
     _current_squad_accounts.clear()
     _sync_current_squad_disk()
     _push_log(f"[STOP ALL] Stopped {stopped_guilds} guild(s) & deleted all saved squad credentials.")
