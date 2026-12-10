@@ -1028,20 +1028,6 @@
       }
       .kpi-card, .guild-card, .cube-emblem { transform: none !important; }
     }
-  
-      .input, .select, .textarea, button, .seg-btn {
-        pointer-events: auto !important;
-        touch-action: manipulation;
-      }
-      .modal-backdrop:not(.open) {
-        display: none !important;
-        pointer-events: none !important;
-      }
-      .modal-backdrop.open {
-        display: flex !important;
-        pointer-events: auto !important;
-      }
-
   </style>
 </head>
 <body>
@@ -1496,36 +1482,6 @@
       }
 
       document.querySelectorAll(".tilt-card").forEach((c) => attach3DTilt(c, 5));
-
-      
-      async function fetchJsonSafe(url, opts = {}) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 10000);
-        try {
-          const res = await fetch(url, { ...opts, signal: ctrl.signal });
-          const raw = await res.text();
-          let data = null;
-          if (raw) {
-            try {
-              data = JSON.parse(raw);
-            } catch (_) {
-              const m = raw.match(/\{[\s\S]*\}/);
-              if (m) {
-                try { data = JSON.parse(m[0]); } catch (__) {}
-              }
-            }
-          }
-          if (!data || typeof data !== "object") {
-            throw new Error(res.ok ? "Invalid server response" : `Server error (${res.status})`);
-          }
-          if (!res.ok || data.ok === false) {
-            throw new Error(data.error || `Request failed (${res.status})`);
-          }
-          return data;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
 
       function escapeHtml(str) {
         return String(str ?? "")
@@ -2046,7 +2002,6 @@
                   type="button"
                   class="btn btn-sm"
                   data-reload-guild="${escapeHtml(g.guild_id)}"
-                  title="Stop current squad, wait 2 minutes, and reload existing squad accounts"
                   style="border-color:rgba(16,185,129,0.45);color:#34d399;background:rgba(16,185,129,0.08);"
                 >
                   Load Existing Account Again
@@ -2074,9 +2029,9 @@
                 <span class="gstat-note">${g.active_matches > 0 ? `${g.active_matches} in match` : "Auto-queueing"}</span>
               </div>
               <div class="gstat">
-                <span class="gstat-label">Guild Total Glory</span>
+                <span class="gstat-label">Total Glory</span>
                 <span class="gstat-val amber tabular">${formatNumber(g.total_glory)}</span>
-                <span class="gstat-note">${g.gained_glory > 0 ? `+${formatNumber(g.gained_glory)} session gained` : (g.weekly_glory > 0 ? `Weekly: ${formatNumber(g.weekly_glory)}` : "Live guild glory")}</span>
+                <span class="gstat-note">${g.gained_glory > 0 ? `+${formatNumber(g.gained_glory)} earned` : "Tracking live"}</span>
               </div>
             </div>
 
@@ -2190,7 +2145,7 @@
         launchBtn.innerHTML = `<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Launching…</span>`;
 
         try {
-          const d = await fetchJsonSafe("/api/setup-config", {
+          const r = await fetch("/api/setup-config", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2202,8 +2157,9 @@
               custom_bio: customBio,
               rotation_count: rotRaw,
             }),
-            timeoutMs: 12000,
           });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || "Launch failed");
           showToast(d.message || "Guild squad queued!", "success");
           await fetchGuildsState();
           await pollLogs(false);
@@ -2245,80 +2201,44 @@
 
 
       guildsContainer.addEventListener("click", async (e) => {
-        const reloadBtn = e.target.closest("[data-reload-guild]");
-        if (reloadBtn) {
-          const gid = reloadBtn.getAttribute("data-reload-guild");
-          if (!gid) return;
-          reloadBtn.disabled = true;
-          const prevTxt = reloadBtn.textContent;
-          reloadBtn.textContent = "Stopping & Scheduling…";
-          try {
-            const d = await fetchJsonSafe("/api/guild/reload-existing", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ guild_id: gid }),
-              timeoutMs: 12000,
-            });
-            showToast(d.message || "Stopped! Will reload existing accounts in 2 minutes.", "success");
-            await fetchGuildsState(false);
-            await pollLogs(false);
-          } catch (err) {
-            showToast(err.name === "AbortError" ? "Request timed out" : (err.message || "Reload failed"), "error");
-          } finally {
-            reloadBtn.disabled = false;
-            reloadBtn.textContent = prevTxt;
+        const btn = e.target.closest("[data-reload-guild]");
+        if (!btn) return;
+        const gid = btn.getAttribute("data-reload-guild");
+        if (!gid) return;
+        btn.disabled = true;
+        const prev = btn.textContent;
+        btn.textContent = "Stopping & 2m Wait…";
+        try {
+          const r = await fetch("/api/guild/reload-existing", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ guild_id: gid }),
+          });
+          const raw = await r.text();
+          let d = {};
+          try { d = JSON.parse(raw); } catch (_) {
+            const m = raw.match(/\{[\s\S]*\}/);
+            if (m) d = JSON.parse(m[0]);
           }
+          if (!r.ok || d.ok === false) throw new Error(d.error || `Request failed (${r.status})`);
+          showToast(d.message || "Stopped — reloading existing accounts after 2 minutes.", "success");
+          await fetchGuildsState(false);
+          await pollLogs(false);
+        } catch (err) {
+          showToast(err.message || "Reload failed", "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prev;
         }
       });
 
             refreshGuildsBtn.addEventListener("click", () => fetchGuildsState(true));
 
-      // Non-overlapping polling & instant mobile background/tab resume without freeze
-      let _logsInFlight = false;
-      let _guildsInFlight = false;
-
-      const _origPollLogs = pollLogs;
-      pollLogs = async function(full = false) {
-        if (_logsInFlight) return;
-        _logsInFlight = true;
-        try {
-          await _origPollLogs(full);
-        } finally {
-          _logsInFlight = false;
-        }
-      };
-
-      const _origFetchGuilds = fetchGuildsState;
-      fetchGuildsState = async function(manual = false) {
-        if (_guildsInFlight && !manual) return;
-        _guildsInFlight = true;
-        try {
-          await _origFetchGuilds(manual);
-        } finally {
-          _guildsInFlight = false;
-        }
-      };
-
-      function resumeUiClean() {
-        if (launchBtn && launchBtn.disabled && launchBtn.textContent.includes("Launching")) {
-          launchBtn.disabled = false;
-          launchBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Launch Guild Squad</span>`;
-        }
-        fetchGuildsState(false);
-        pollLogs(false);
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) resumeUiClean();
-      });
-      window.addEventListener("pageshow", resumeUiClean);
-      window.addEventListener("focus", resumeUiClean);
-
       // Init
       pollLogs(true);
       fetchGuildsState();
-      setInterval(() => { if (!document.hidden) pollLogs(false); }, 1500);
-      setInterval(() => { if (!document.hidden) fetchGuildsState(false); }, 3000);
+      setInterval(() => pollLogs(false), 1200);
+      setInterval(() => fetchGuildsState(false), 2500);
     })();
   </script>
 </body>

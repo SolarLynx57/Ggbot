@@ -3471,28 +3471,45 @@ async def api_admin_history(request):
 
 # ==================== FRESH SQUAD AUTO-ROTATION CONTROLLER ====================
 _rotation_tasks: Dict[str, asyncio.Task] = {}
+_reload_tasks: Dict[str, asyncio.Task] = {}
 
 
-def _get_guild_current_squad_matches(gid: str) -> int:
+def _get_guild_match_snapshot(gid: str) -> tuple:
+    """
+    Returns (played_matches, in_match_signal) for current squad in guild `gid`.
+    Any change in EITHER played_matches OR in-match state resets the 5-minute stall timer.
+    """
     entry = _active_guilds.get(gid)
     if not entry:
-        return 0
-    best = 0
+        return (0, 0)
+    best_played = 0
+    in_match_bots = 0
+    in_match_slots = 0
     for uid in entry.get("bot_uids", []):
         live = bot_state.get_account(uid) or {}
         mp = int(live.get("matches_played", live.get("matches", 0)) or 0)
-        if mp > best:
-            best = mp
-    return best
+        am = int(live.get("active_matches", 0) or 0)
+        st = str(live.get("status") or "").upper()
+        if mp > best_played:
+            best_played = mp
+        if am > 0:
+            in_match_slots += am
+        if "IN_MATCH" in st:
+            in_match_bots += 1
+    return (best_played, in_match_bots * 100 + in_match_slots)
+
+
+def _get_guild_current_squad_matches(gid: str) -> int:
+    return _get_guild_match_snapshot(gid)[0]
 
 
 async def _run_guild_rotation_controller(base_cfg: dict):
     """
-    Runs 1..N fresh squad cycles for a guild without any hard match-count cap:
-    - Lets each squad play as many matches as it naturally can (48, 54, 60+).
-    - When user sets rotation > 1, monitors live match count: if matches stay frozen
-      (no increase) for 5 minutes (300s), it FIRST stops the old running squad cleanly,
-      THEN spawns the next fresh squad!
+    - When rotation_count <= 1 (nothing selected / single run): runs exact _handle_setup_task once
+      and exits cleanly without touching or monitoring anything.
+    - When rotation_count > 1: lets each squad play unlimited matches (48, 54, 60+).
+      Only if BOTH in-match state AND played matches show zero change for 5 minutes (300s),
+      it FIRST stops the old running squad cleanly, THEN spawns the next fresh squad.
     """
     gid = str(base_cfg.get("clan_id") or base_cfg.get("_fallback_id") or "").strip()
     gname = base_cfg.get("guild_name") or "ELITE X"
@@ -3500,11 +3517,23 @@ async def _run_guild_rotation_controller(base_cfg: dict):
     total_cycles = max(1, min(50, int(base_cfg.get("rotation_count") or 1)))
     idle_rotate_sec = max(30, min(1800, int(base_cfg.get("idle_rotate_sec") or 300)))
 
+    # Single-run mode (nothing selected): untouched single-loop execution
+    if total_cycles <= 1:
+        entry = _ensure_guild_entry(gid, gname, region)
+        entry["rotation_total"] = 1
+        entry["rotation_current"] = 1
+        entry["rotation_active"] = False
+        try:
+            await _handle_setup_task(dict(base_cfg))
+        finally:
+            _rotation_tasks.pop(gid, None)
+        return
+
     entry = _ensure_guild_entry(gid, gname, region)
     entry["rotation_total"] = total_cycles
     entry["rotation_current"] = 1
     entry["rotation_threshold"] = idle_rotate_sec
-    entry["rotation_active"] = (total_cycles > 1)
+    entry["rotation_active"] = True
     entry["accumulated_matches"] = 0
     entry["status"] = "preparing"
 
@@ -3517,44 +3546,39 @@ async def _run_guild_rotation_controller(base_cfg: dict):
             entry["rotation_current"] = cycle
             entry["updated_at"] = time.time()
 
-            # IMPORTANT: Before creating cycle 2..N, STOP old running squad first!
+            # IMPORTANT: Before spawning cycle 2..N, STOP old running squad first!
             if cycle > 1:
                 prev_matches = _get_guild_current_squad_matches(gid)
                 entry["accumulated_matches"] = int(entry.get("accumulated_matches", 0)) + prev_matches
                 stopped_old = _stop_guild_workers_only(gid)
                 print_warning(
-                    f"🔄 [ROTATION {cycle}/{total_cycles}] Stopped old squad ({stopped_old} bots, +{prev_matches} matches) for '{gname}' ({gid}) — spawning fresh squad..."
+                    f"🔄 [ROTATION {cycle}/{total_cycles}] Stopped old squad ({stopped_old} bots, +{prev_matches} matches) for '{gname}' ({gid}) — launching fresh squad..."
                 )
                 await asyncio.sleep(1.5)
                 if entry.get("status") == "stopped":
                     return
 
-            # Run exact working _handle_setup_task for this cycle
-            cycle_cfg = dict(base_cfg)
-            await _handle_setup_task(cycle_cfg)
+            await _handle_setup_task(dict(base_cfg))
 
             if entry.get("status") in ("stopped", "error"):
                 return
 
-            # If this is the last (or only) cycle, leave squad running normally!
             if cycle >= total_cycles:
                 entry["rotation_active"] = False
-                if total_cycles > 1:
-                    print_success(f"✅ [ROTATION COMPLETE] All {total_cycles}/{total_cycles} fresh squads launched for '{gname}' ({gid}).")
+                print_success(f"✅ [ROTATION COMPLETE] All {total_cycles}/{total_cycles} fresh squads launched for '{gname}' ({gid}).")
                 return
 
-            # No fixed match limit! Monitor until match count freezes for 5 minutes (idle_rotate_sec = 300s)
             mins_label = f"{idle_rotate_sec // 60}m" if idle_rotate_sec >= 60 else f"{idle_rotate_sec}s"
-            print_info(f"⏳ [ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — unlimited matches until {mins_label} with 0 match progress...")
-            last_mp = _get_guild_current_squad_matches(gid)
+            print_info(f"⏳ [ROTATION {cycle}/{total_cycles}] Monitoring '{gname}' ({gid}) — no match limit; rotates if in-match & played matches unchanged for {mins_label}...")
+            last_snap = _get_guild_match_snapshot(gid)
             last_progress_ts = time.time()
             while True:
                 await asyncio.sleep(5.0)
                 if entry.get("status") == "stopped":
                     return
-                cur_mp = _get_guild_current_squad_matches(gid)
-                if cur_mp != last_mp:
-                    last_mp = cur_mp
+                cur_snap = _get_guild_match_snapshot(gid)
+                if cur_snap != last_snap:
+                    last_snap = cur_snap
                     last_progress_ts = time.time()
                 alive_now = sum(
                     1 for u in entry.get("bot_uids", [])
@@ -3562,10 +3586,10 @@ async def _run_guild_rotation_controller(base_cfg: dict):
                 )
                 stalled_for = time.time() - last_progress_ts
                 if stalled_for >= idle_rotate_sec:
-                    print_info(f"⏱️ [ROTATION {cycle}/{total_cycles}] No match change for {mins_label} (stopped at {cur_mp} matches) — rotating to fresh squad!")
+                    print_info(f"⏱️ [ROTATION {cycle}/{total_cycles}] No in-match or played-match change for {mins_label} (at {cur_snap[0]} played) — stopping old squad & rotating...")
                     break
                 if alive_now == 0 and stalled_for >= 20.0:
-                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] All bots in current squad stopped at {cur_mp} matches — rotating to fresh squad!")
+                    print_warning(f"⚠️ [ROTATION {cycle}/{total_cycles}] All bots in current squad stopped (at {cur_snap[0]} played) — rotating to fresh squad...")
                     break
     except asyncio.CancelledError:
         pass
@@ -3838,7 +3862,7 @@ async def api_guilds_list(request):
         cached_c = (_clan_info_cache.get(str(gid)) or {}).get("data") or ch.get("last_info") or {}
         live_glory = int(cached_c.get("total_glory", 0) or 0)
         init_glory = int(ch.get("initial_total_glory", live_glory) or 0)
-        gained_glory = max(0, live_glory - init_glory) if live_glory > 0 else matches_played
+        gained_glory = max(0, live_glory - init_glory) if (live_glory > 0 and 'initial_total_glory' in ch) else matches_played
         calc_glory = live_glory if live_glory > 0 else matches_played
 
         out.append({
@@ -3876,6 +3900,106 @@ async def api_guilds_list(request):
         "total_glory": _load_glory(),
         "uptime": max(1, int(time.time() - bot_state.start_time)),
         "server_time": datetime.now(IST).strftime("%Y-%m-%d %I:%M:%S %p IST"),
+    })
+
+
+
+
+async def _delayed_reload_existing_v7(gid: str, wait_sec: int = 120):
+    """Stops current squad first, waits 2 minutes (120s), then reloads the exact same squad accounts."""
+    entry = _active_guilds.get(gid)
+    if not entry:
+        return
+    saved_4 = [dict(a) for a in (entry.get("squad_accounts") or []) if a.get("uid") and a.get("password")][-4:]
+    if not saved_4:
+        raw_acc = _load_json("accounts.json", [])
+        if isinstance(raw_acc, list):
+            saved_4 = [dict(a) for a in raw_acc if a.get("uid") and a.get("password")][-4:]
+    if not saved_4:
+        print_warning(f"[RELOAD EXISTING] No saved accounts found for '{entry.get('guild_name', gid)}' ({gid}).")
+        return
+
+    gname = entry.get("guild_name") or f"Guild {gid}"
+    region = entry.get("region") or "IND"
+    stopped = _stop_guild_workers_only(gid)
+    entry["status"] = "preparing"
+    entry["updated_at"] = time.time()
+    print_warning(
+        f"[RELOAD EXISTING] Stopped current squad ({stopped} bot(s)) for '{gname}' ({gid}) — waiting 2 minutes (120s) before reloading {len(saved_4)} account(s)..."
+    )
+
+    try:
+        remaining = int(wait_sec)
+        while remaining > 0:
+            cur_entry = _active_guilds.get(gid)
+            if not cur_entry or cur_entry.get("status") == "stopped":
+                print_warning(f"[RELOAD CANCELLED] Guild '{gname}' ({gid}) stopped during 2-minute wait.")
+                return
+            step = min(30, remaining)
+            await asyncio.sleep(step)
+            remaining -= step
+            if remaining > 0:
+                print_info(f"[RELOAD COOLDOWN] '{gname}' ({gid}) — reloading existing {len(saved_4)} account(s) in {remaining}s...")
+
+        cur_entry = _active_guilds.get(gid)
+        if not cur_entry or cur_entry.get("status") == "stopped":
+            return
+
+        print_success(f"[RELOAD START] 2 minutes over — reloading {len(saved_4)} existing account(s) for '{gname}' ({gid})...")
+        _save_json("accounts.json", saved_4)
+        cfg = {
+            "launch_mode": "3",
+            "region": region,
+            "clan_id": gid,
+            "_fallback_id": gid,
+            "guild_name": gname,
+            "name_prefix": cur_entry.get("guest_name") or None,
+            "custom_bio": cur_entry.get("guest_bio") or None,
+            "rotation_count": 1,
+        }
+        await _handle_setup_task(cfg)
+    except asyncio.CancelledError:
+        pass
+    finally:
+        _reload_tasks.pop(gid, None)
+
+
+async def api_guild_reload_existing(request):
+    try:
+        body = await request.json()
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
+    gid = str(body.get("guild_id") or body.get("clan_id") or "").strip()
+    entry = _active_guilds.get(gid)
+    if not gid or not entry:
+        return aiohttp.web.json_response({"ok": False, "error": "Guild not found."}, status=404)
+
+    if not entry.get("squad_accounts"):
+        uids = list(entry.get("bot_uids") or [])
+        raw_acc = _load_json("accounts.json", [])
+        by_uid = {str(a.get("uid")): a for a in (raw_acc if isinstance(raw_acc, list) else []) if a.get("uid")}
+        snapped = [dict(by_uid[u]) for u in uids if u in by_uid][-4:]
+        if snapped:
+            entry["squad_accounts"] = snapped
+
+    rl = _reload_tasks.pop(gid, None)
+    if rl and not rl.done():
+        rl.cancel()
+    rt = _rotation_tasks.pop(gid, None)
+    if rt and not rt.done():
+        rt.cancel()
+    rl = _reload_tasks.pop(gid, None)
+    if rl and not rl.done():
+        rl.cancel()
+
+    entry["status"] = "preparing"
+    entry["updated_at"] = time.time()
+    _reload_tasks[gid] = asyncio.create_task(_delayed_reload_existing_v7(gid, wait_sec=120))
+    return aiohttp.web.json_response({
+        "ok": True,
+        "message": f"Stopped '{entry.get('guild_name', gid)}' — reloading existing accounts after 2 minutes.",
+        "guild_id": gid,
+        "wait_seconds": 120,
     })
 
 
@@ -3918,6 +4042,10 @@ async def api_guild_stop(request):
 
 
 async def api_guild_stop_all(request):
+    for _rl_gid, _rl in list(_reload_tasks.items()):
+        if _rl and not _rl.done():
+            _rl.cancel()
+    _reload_tasks.clear()
     for _rgid, _rt in list(_rotation_tasks.items()):
         if _rt and not _rt.done():
             _rt.cancel()
@@ -4023,6 +4151,7 @@ def create_web_app() -> aiohttp.web.Application:
     # Guilds & Multi
     app.router.add_get("/api/guilds", api_guilds_list)
     app.router.add_post("/api/guild/stop", api_guild_stop)
+    app.router.add_post("/api/guild/reload-existing", api_guild_reload_existing)
     app.router.add_post("/api/guild/stop_all", api_guild_stop_all)
 
     # User Auth
