@@ -107,15 +107,15 @@ GLORY_FILE = os.path.join(DATA_DIR, "glory.json")
 TEAMS_DIR = os.path.join(DATA_DIR, "teams")
 TOKEN_CACHE_TTL = 1200
 
-START_MATCH_INTERVAL    = 2.2
-NEW_MATCH_DELAY         = 2.0     # ম্যাচ পাওয়ার 2.0s পর পরের ম্যাচের জন্য রিকানেক্ট
+START_MATCH_INTERVAL    = 1.8
+NEW_MATCH_DELAY         = 1.6     # ম্যাচ পাওয়ার 2.0s পর পরের ম্যাচের জন্য রিকানেক্ট
 MAX_CONCURRENT_MATCHES  = 0       # 0 = আনলিমিটেড প্যারালাল ম্যাচ
 MAX_MATCH_DURATION      = 900     # 15m max safety cap per UDP match (prevents 25m+ stalls)
-MATCH_IDLE_TIMEOUT      = 120.0    # finish cleanly once UDP goes silent & requeue faster for more Glory
+MATCH_IDLE_TIMEOUT      = 105.0    # finish cleanly once UDP goes silent & requeue faster for more Glory
 EXP_REFRESH_INTERVAL    = 30.0
 EXP_REFRESH_AFTER_MATCH_DELAY = 4.0
-MAX_CONSECUTIVE_PARSE_FAILURES = 5
-NON_MATCH_RECONNECT_DELAY      = 1.5
+MAX_CONSECUTIVE_PARSE_FAILURES = 8
+NON_MATCH_RECONNECT_DELAY      = 1.0
 
 #  Only Battle Royale
 BR_MODE_ID             = 1
@@ -124,11 +124,11 @@ BR_MAP_ID              = 1
 ANTI_AFK_MIN_INTERVAL  = 1.8
 ANTI_AFK_MAX_INTERVAL  = 3.5
 
-MATCH_SEARCH_TIMEOUT   = 45.0
+MATCH_SEARCH_TIMEOUT   = 75.0
 MATCH_WATCHDOG_CHECK   = 15.0
 REGION_ROTATION_LIST   = ["ID", "SG", "TH", "MY", "VN", "PH"]
 REGION_ROTATE_EVERY_N  = 2
-MAX_SEARCH_ATTEMPTS    = 12
+MAX_SEARCH_ATTEMPTS    = 16
 
 SAFE_PLAY_MODE        = True
 BYPASS_TIMING_JITTER  = True
@@ -4434,10 +4434,10 @@ async def account_loop_guest(uid, password, region_override=None, clan_override=
                 except Exception: pass
                 break
             if not ad:
-                print_error(f"Login failed {uid}, retry 8s")
+                print_error(f"Login failed {uid}, retry 5s")
                 try: bot_state.update_status(str(uid), "ERROR")
                 except Exception: pass
-                await asyncio.sleep(8); continue
+                await asyncio.sleep(5); continue
             if region_override:
                 ad['region'] = region_override
             if ad.get('account_id'):

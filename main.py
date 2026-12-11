@@ -3664,6 +3664,20 @@ async def _handle_setup_task(cfg: dict):
                 entry["status"] = "error"
                 return
 
+            # Keep ONLY this active squad's credentials in memory & on disk until stopped
+            entry["squad_accounts"] = [
+                {
+                    "uid": u,
+                    "password": pw,
+                    "region": r_,
+                    "clan_id": fc or guild_id,
+                    "account_id": aid,
+                    "name": nk,
+                }
+                for (u, pw, r_, fc, aid, nk) in launch_list
+            ]
+            _sync_active_accounts_disk()
+
             batch_id = int(time.time() * 10) % 100000
             entry["batches"].append(batch_id)
             squads = max(1, (len(launch_list) + 3) // 4)
@@ -3857,12 +3871,26 @@ async def api_guilds_list(request):
         total_active_bots += alive
         total_matches_all += matches_played
 
-        # Live guild glory from clan cache/history if present, otherwise calculated from completed matches
+        # Refresh real Garena guild glory in background if stale (>25s)
+        if entry.get("status") != "stopped":
+            _c_entry = _clan_info_cache.get(str(gid))
+            if not _c_entry or (time.time() - float(_c_entry.get("ts", 0))) >= 25.0:
+                try:
+                    asyncio.create_task(fetch_clan_info_live(str(gid), region=entry.get("region", "IND"), force=False))
+                except Exception:
+                    pass
+
+        # Real Guild Total Glory + Accurate THIS-SESSION Gained Glory (never stale multi-day history delta!)
         ch = hist.get(str(gid), {})
         cached_c = (_clan_info_cache.get(str(gid)) or {}).get("data") or ch.get("last_info") or {}
         live_glory = int(cached_c.get("total_glory", 0) or 0)
-        init_glory = int(ch.get("initial_total_glory", live_glory) or 0)
-        gained_glory = max(0, live_glory - init_glory) if (live_glory > 0 and 'initial_total_glory' in ch) else matches_played
+        if live_glory > 0 and entry.get("session_initial_glory") is None:
+            entry["session_initial_glory"] = live_glory
+        sess_init = entry.get("session_initial_glory")
+        if live_glory > 0 and sess_init is not None:
+            gained_glory = max(0, live_glory - int(sess_init))
+        else:
+            gained_glory = matches_played
         calc_glory = live_glory if live_glory > 0 else matches_played
 
         out.append({
@@ -3912,7 +3940,7 @@ async def _delayed_reload_existing_v7(gid: str, wait_sec: int = 120):
         return
     saved_4 = [dict(a) for a in (entry.get("squad_accounts") or []) if a.get("uid") and a.get("password")][-4:]
     if not saved_4:
-        raw_acc = _load_json("accounts.json", [])
+        raw_acc = _load_json(ACCOUNTS_FILE, [])
         if isinstance(raw_acc, list):
             saved_4 = [dict(a) for a in raw_acc if a.get("uid") and a.get("password")][-4:]
     if not saved_4:
@@ -3946,7 +3974,7 @@ async def _delayed_reload_existing_v7(gid: str, wait_sec: int = 120):
             return
 
         print_success(f"[RELOAD START] 2 minutes over — reloading {len(saved_4)} existing account(s) for '{gname}' ({gid})...")
-        _save_json("accounts.json", saved_4)
+        _save_json(ACCOUNTS_FILE, saved_4)
         cfg = {
             "launch_mode": "3",
             "region": region,
@@ -3976,7 +4004,7 @@ async def api_guild_reload_existing(request):
 
     if not entry.get("squad_accounts"):
         uids = list(entry.get("bot_uids") or [])
-        raw_acc = _load_json("accounts.json", [])
+        raw_acc = _load_json(ACCOUNTS_FILE, [])
         by_uid = {str(a.get("uid")): a for a in (raw_acc if isinstance(raw_acc, list) else []) if a.get("uid")}
         snapped = [dict(by_uid[u]) for u in uids if u in by_uid][-4:]
         if snapped:
@@ -4013,6 +4041,9 @@ async def api_guild_stop(request):
     if not gid or gid not in _active_guilds:
         return aiohttp.web.json_response({"ok": False, "error": "Guild not found"})
 
+    rl = _reload_tasks.pop(gid, None)
+    if rl and not rl.done():
+        rl.cancel()
     rt = _rotation_tasks.pop(gid, None)
     if rt and not rt.done():
         rt.cancel()
@@ -4035,9 +4066,11 @@ async def api_guild_stop(request):
 
     entry["bot_uids"].clear()
     entry["batches"].clear()
+    entry.pop("squad_accounts", None)
     if body.get("remove", True):
         _active_guilds.pop(gid, None)
-    print_success(f"🛑 Guild '{entry['guild_name']}' ({gid}) stopped — {stopped} bot(s) terminated")
+    _sync_active_accounts_disk()
+    print_success(f"🛑 Guild '{entry['guild_name']}' ({gid}) stopped — {stopped} bot(s) terminated & credentials deleted")
     return aiohttp.web.json_response({"ok": True, "stopped": stopped, "guild_id": gid})
 
 
@@ -4072,7 +4105,8 @@ async def api_guild_stop_all(request):
         entry["batches"].clear()
 
     _active_guilds.clear()
-    print_success(f"🛑 STOP ALL — {stopped_guilds} guild(s) / {total_stopped} bot(s) terminated")
+    _wipe_accounts_storage()
+    print_success(f"🛑 STOP ALL — {stopped_guilds} guild(s) / {total_stopped} bot(s) terminated & all saved credentials deleted")
     return aiohttp.web.json_response({
         "ok": True,
         "stopped_guilds": stopped_guilds,
@@ -4931,28 +4965,50 @@ def _mini_join_sync(uid, password, clan_id, region="BD"):
         return False, None
 
 
-def _mini_save_json_only(accounts):
-    existing = []
-    if os.path.exists(ACCOUNTS_FILE):
+def _wipe_accounts_storage():
+    """Keep storage empty when no active squad is running."""
+    for p in (ACCOUNTS_FILE, os.path.join(DATA_DIR, "clan_state.json")):
         try:
-            with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
-                existing = json.load(f) or []
+            if os.path.exists(p):
+                with open(p, "w", encoding="utf-8") as wf:
+                    wf.write("[]")
         except Exception:
-            existing = []
-    have = {str(a.get("uid")) for a in existing if isinstance(a, dict)}
-    added = 0
+            pass
+
+
+def _sync_active_accounts_disk():
+    """Write ONLY currently active guilds' squad accounts to ACCOUNTS_FILE; wipe if none active."""
+    active_accs = []
+    for _gid, _ent in list(_active_guilds.items()):
+        if _ent.get("status") != "stopped":
+            for _a in (_ent.get("squad_accounts") or [])[-8:]:
+                if isinstance(_a, dict) and _a.get("uid") and _a.get("password"):
+                    active_accs.append(_a)
+    if active_accs:
+        tmp = ACCOUNTS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(active_accs, f, separators=(",", ":"), ensure_ascii=False)
+        os.replace(tmp, ACCOUNTS_FILE)
+    else:
+        _wipe_accounts_storage()
+
+
+def _mini_save_json_only(accounts):
+    """Save ONLY the current squad's accounts (never accumulate old historical squads on disk)."""
+    fresh = []
+    seen = set()
     for a in accounts:
-        if a["uid"] in have:
+        uid_s = str(a.get("uid", "")).strip()
+        if not uid_s or uid_s in seen:
             continue
         clean_acc = {k: v for k, v in a.items() if k not in ("bio_ok", "banner_ok", "homer_ok")}
-        existing.append(clean_acc)
-        have.add(a["uid"])
-        added += 1
+        fresh.append(clean_acc)
+        seen.add(uid_s)
     tmp = ACCOUNTS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(existing, f, indent=2, ensure_ascii=False)
+        json.dump(fresh, f, separators=(",", ":"), ensure_ascii=False)
     os.replace(tmp, ACCOUNTS_FILE)
-    return added, len(existing)
+    return len(fresh), len(fresh)
 
 
 def _mini_load_existing_accounts():

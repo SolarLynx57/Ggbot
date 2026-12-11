@@ -1028,6 +1028,20 @@
       }
       .kpi-card, .guild-card, .cube-emblem { transform: none !important; }
     }
+  
+      .input, .select, .textarea, button, .seg-btn {
+        pointer-events: auto !important;
+        touch-action: manipulation;
+      }
+      .modal-backdrop:not(.open) {
+        display: none !important;
+        pointer-events: none !important;
+      }
+      .modal-backdrop.open {
+        display: flex !important;
+        pointer-events: auto !important;
+      }
+
   </style>
 </head>
 <body>
@@ -1482,6 +1496,36 @@
       }
 
       document.querySelectorAll(".tilt-card").forEach((c) => attach3DTilt(c, 5));
+
+      
+      async function fetchJsonSafe(url, opts = {}) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 10000);
+        try {
+          const r = await fetch(url, { ...opts, signal: ctrl.signal });
+          const raw = await r.text();
+          let d = null;
+          if (raw) {
+            try {
+              d = JSON.parse(raw);
+            } catch (_) {
+              const m = raw.match(/\{[\s\S]*\}/);
+              if (m) {
+                try { d = JSON.parse(m[0]); } catch (__) {}
+              }
+            }
+          }
+          if (!d || typeof d !== "object") {
+            throw new Error(r.ok ? "Invalid server response" : `Server error (${r.status})`);
+          }
+          if (!r.ok || d.ok === false) {
+            throw new Error(d.error || `Request failed (${r.status})`);
+          }
+          return d;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
 
       function escapeHtml(str) {
         return String(str ?? "")
@@ -2234,11 +2278,52 @@
 
             refreshGuildsBtn.addEventListener("click", () => fetchGuildsState(true));
 
+      // Non-overlapping polling & instant mobile background/tab resume without freeze
+      let _logsInFlight = false;
+      let _guildsInFlight = false;
+
+      const _basePollLogs = pollLogs;
+      pollLogs = async function(full = false) {
+        if (_logsInFlight) return;
+        _logsInFlight = true;
+        try {
+          await _basePollLogs(full);
+        } finally {
+          _logsInFlight = false;
+        }
+      };
+
+      const _baseFetchGuilds = fetchGuildsState;
+      fetchGuildsState = async function(manual = false) {
+        if (_guildsInFlight && !manual) return;
+        _guildsInFlight = true;
+        try {
+          await _baseFetchGuilds(manual);
+        } finally {
+          _guildsInFlight = false;
+        }
+      };
+
+      function resumeUiClean() {
+        if (launchBtn && launchBtn.disabled && launchBtn.textContent.includes("Launching")) {
+          launchBtn.disabled = false;
+          launchBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Launch Guild Squad</span>`;
+        }
+        fetchGuildsState(false);
+        pollLogs(false);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) resumeUiClean();
+      });
+      window.addEventListener("pageshow", resumeUiClean);
+      window.addEventListener("focus", resumeUiClean);
+
       // Init
       pollLogs(true);
       fetchGuildsState();
-      setInterval(() => pollLogs(false), 1200);
-      setInterval(() => fetchGuildsState(false), 2500);
+      setInterval(() => { if (!document.hidden) pollLogs(false); }, 1500);
+      setInterval(() => { if (!document.hidden) fetchGuildsState(false); }, 3000);
     })();
   </script>
 </body>
