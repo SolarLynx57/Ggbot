@@ -7,6 +7,7 @@
 # ==============================================================================
 
 import asyncio
+import gc
 import base64
 import hashlib
 import hmac
@@ -4260,6 +4261,17 @@ def create_web_app() -> aiohttp.web.Application:
 
     return app
 
+def _get_ram_mb() -> Optional[float]:
+    try:
+        import resource
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # Linux reports KB; macOS reports bytes
+        mb = (rss / (1024.0 * 1024.0)) if sys.platform == "darwin" else (rss / 1024.0)
+        return round(mb, 1)
+    except Exception:
+        return None
+
+
 async def api_health(request):
     """Lightweight health probe for Render / uptime monitors."""
     try:
@@ -4276,6 +4288,16 @@ async def api_health(request):
                         for k in ("ONLINE", "IN_MATCH", "SEARCHING", "IN_TEAM", "CONNECTING"))
             ),
             "glory": _load_glory(),
+            "dns": (
+                {
+                    "active": smart_dns.get_status().get("active_name"),
+                    "dns_ms": smart_dns.get_status().get("active_ms"),
+                    "edge_ms": smart_dns.get_status().get("active_edge_ms"),
+                    "cached": smart_dns.get_status().get("cached_domains"),
+                }
+                if smart_dns is not None else None
+            ),
+            "ram_mb": _get_ram_mb(),
             "ts": int(time.time()),
         }, status=200)
     except Exception as e:
@@ -5406,6 +5428,36 @@ async def main():
 
     setup_task = asyncio.create_task(_handle_setup())
 
+    # ─── 24x7 Maintenance: periodic GC + DNS cache prune + 15-min silent DNS health check ───
+    async def _maintenance_bg():
+        last_dns_check = time.time()
+        try:
+            while not stop_event.is_set():
+                try:
+                    await asyncio.wait_for(stop_event.wait(), timeout=600.0)
+                    break
+                except asyncio.TimeoutError:
+                    pass
+                try:
+                    gc.collect()
+                    if smart_dns is not None:
+                        smart_dns.prune_expired_cache()
+                        if (time.time() - last_dns_check) >= 900.0:
+                            last_dns_check = time.time()
+                            reg = str(smart_dns.get_status().get("active_region") or "IND")
+                            await smart_dns.benchmark_and_select_async(
+                                region=reg,
+                                log_fn=print_info,
+                                prewarm=False,
+                                silent_if_same=True,
+                            )
+                except Exception:
+                    pass
+        except asyncio.CancelledError:
+            pass
+
+    maint_task = asyncio.create_task(_maintenance_bg())
+
     print_rule("ZX24 · ALL SYSTEMS ONLINE · /health READY", color=_NEO.EMERALD)
 
     # ─── Wait for shutdown signal ───
@@ -5415,6 +5467,7 @@ async def main():
         print_warning("Shutting down gracefully...")
         setup_task.cancel()
         autoload_task.cancel()
+        maint_task.cancel()
         for t in list(bot_state.account_workers.values()):
             try:
                 t.cancel()
