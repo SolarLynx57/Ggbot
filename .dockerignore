@@ -1,4 +1,4 @@
-# Keep Railway Docker builds slim and fast (unused Android ARM64 binaries & caches excluded)
+# Exclude only unused Android ARM64 .so binaries & caches (ALL .py files are kept!)
 *.so
 __pycache__/
 *.py[cod]
@@ -6,11 +6,3 @@ __pycache__/
 .git/
 .gitignore
 *.md
-app.py
-web_server.py
-br_worker.py
-midx_guard.py
-auto_deps.py
-generate_accounts.py
-keep.py
-manifest.json
