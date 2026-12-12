@@ -598,6 +598,13 @@ async def resolve_host_cloudflare(hostname):
     if not hostname: return hostname
     parts = hostname.split('.')
     if len(parts) == 4 and all(p.isdigit() for p in parts): return hostname
+    try:
+        import smart_dns as _sdns
+        ip = await _sdns.resolve_async(hostname)
+        if ip and ip != hostname:
+            return ip
+    except Exception:
+        pass
     now = time.time()
     if hostname in _DNS_CACHE:
         ip, exp = _DNS_CACHE[hostname]

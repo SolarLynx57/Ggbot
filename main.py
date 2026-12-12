@@ -17,6 +17,11 @@ import random
 import re
 import secrets
 import socket
+try:
+    import smart_dns
+    smart_dns.install()
+except Exception:
+    smart_dns = None
 import ssl
 import string
 import struct
@@ -835,6 +840,13 @@ async def resolve_host_cloudflare(hostname: str) -> str:
         return hostname
     except Exception:
         pass
+    if smart_dns is not None:
+        try:
+            resolved = await smart_dns.resolve_async(hostname)
+            if resolved and resolved != hostname:
+                return resolved
+        except Exception:
+            pass
     url = f"https://cloudflare-dns.com/dns-query?name={hostname}&type=A"
     headers = {"accept": "application/dns-json"}
     try:
@@ -2305,6 +2317,12 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
+        if smart_dns is not None:
+            try:
+                bot_state.create_meta["stage_text"] = f"Benchmarking fastest DNS for {region}..."
+                await smart_dns.benchmark_and_select_async(region=region, log_fn=_prog)
+            except Exception as _dns_e:
+                _prog(f"⚠️ [SMART DNS] Benchmark skipped: {_dns_e}")
         _prog(f"🚀 [ZX24 GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
         bot_state.create_meta["step"] = 2
         bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
@@ -2496,6 +2514,25 @@ async def serve_home(request):
 
 async def api_ping(request):
     return aiohttp.web.json_response({"pong": True, "app": "ZX24 BR RANK GLORY", "version": "OB55"})
+
+
+async def api_dns_status(request):
+    if smart_dns is None:
+        return aiohttp.web.json_response({"ok": False, "error": "smart_dns not loaded"})
+    return aiohttp.web.json_response({"ok": True, **smart_dns.get_status()})
+
+
+async def api_dns_benchmark(request):
+    if smart_dns is None:
+        return aiohttp.web.json_response({"ok": False, "error": "smart_dns not loaded"})
+    region = "IND"
+    try:
+        body = await request.json()
+        region = str(body.get("region", "IND")).upper()
+    except Exception:
+        pass
+    st = await smart_dns.benchmark_and_select_async(region=region, log_fn=print_info)
+    return aiohttp.web.json_response({"ok": True, **st})
 
 
 async def api_stats(request):
@@ -3622,6 +3659,13 @@ async def _handle_setup_task(cfg: dict):
             entry["status"] = "preparing"
             entry["updated_at"] = time.time()
 
+            # Auto-benchmark all DNS resolvers & lock lowest-latency DNS BEFORE bot generation
+            if smart_dns is not None:
+                try:
+                    await smart_dns.benchmark_and_select_async(region=region, log_fn=print_info)
+                except Exception as _dns_e:
+                    print_warning(f"Smart DNS pre-order test skipped: {_dns_e}")
+
             wizard_res, wizard_extra = await asyncio.to_thread(_mini_terminal_wizard, cfg)
 
             if entry["status"] == "stopped":
@@ -4165,6 +4209,8 @@ def create_web_app() -> aiohttp.web.Application:
 
     # Core APIs
     app.router.add_get("/api/ping", api_ping)
+    app.router.add_get("/api/dns/status", api_dns_status)
+    app.router.add_post("/api/dns/benchmark", api_dns_benchmark)
     app.router.add_get("/api/stats", api_stats)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/progress", api_progress)
@@ -5270,6 +5316,11 @@ async def main():
         try:
             await asyncio.sleep(1.0)
             _mini_banner()
+            if smart_dns is not None:
+                try:
+                    await smart_dns.benchmark_and_select_async(region="IND", log_fn=print_info)
+                except Exception as _dns_e:
+                    print_warning(f"Startup Smart DNS check skipped: {_dns_e}")
             cnt = await _load_and_start_existing_bots()
             if cnt == 0:
                 print_warning("No existing bots found. Waiting for /setup config via web dashboard...")
